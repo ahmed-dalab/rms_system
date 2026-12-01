@@ -1,52 +1,68 @@
 # Restaurant Management System (RMS)
 
+**Live demo:** [https://rms-system.vercel.app](https://rms-system.vercel.app)  
+Sign-in requires credentials issued by your restaurant admin (no public registration).
+
+| Login | Admin dashboard | Waiter POS | Order detail |
+| ----- | --------------- | ---------- | -------------- |
+| ![Login screen](./docs/screenshots/login.svg) | ![Admin dashboard](./docs/screenshots/dashboard.svg) | ![Waiter POS](./docs/screenshots/pos.svg) | ![Order detail](./docs/screenshots/order.svg) |
+
+Replace the SVG previews in `docs/screenshots/` with real PNG or WebP captures when you refresh the marketing README.
+
+## Problem
+
+Small restaurants need one place to run the floor: menu and tables in the back office, a fast POS for waiters, and simple reporting—without juggling spreadsheets or a generic POS that does not match their workflow.
+
+## Features
+
+- **Admin portal** — dashboard with revenue charts, categories, menu (with optional Supabase image uploads), tables, staff, orders, and date-range reports.
+- **Waiter portal** — table-based POS, 5% VAT on tickets, take order → complete when paid; order list and detail with status actions.
+- **Auth** — Firebase sign-in with httpOnly session cookies; roles stored in MongoDB (admin vs waiter).
+- **Resilience** — clear UI when MongoDB is unreachable; session checks via client state + API.
+
 Next.js App Router application with **SSR**, **Firebase Authentication**, and **MongoDB** for roles and business data.
 
 ## Roles
 
 | Role   | Portal | Capabilities |
 | ------ | ------ | ------------ |
-| Admin  | `/admin` | Dashboard KPIs, categories, menu items, tables, **orders oversight**, **staff list**, reports |
-| Waiter | `/waiter` | **POS** (`/waiter/pos`), order list & status flow (pending → preparing → served → paid) |
+| Admin  | `/admin` | Dashboard, categories, menu, tables, orders, staff, reports |
+| Waiter | `/waiter` | POS (`/waiter/pos`), orders (pending → completed) |
 
-Admins and waiters can both advance or cancel open orders. Only waiters create orders from the POS.
+Admins and waiters can both complete or cancel open orders. Only waiters create orders from the POS.
 
 ## Tech stack
 
 - **Framework:** Next.js 16 (App Router, Server Components, Route Handlers)
 - **Auth:** Firebase Auth (client) + Firebase Admin session cookies (SSR)
 - **Database:** MongoDB via Mongoose
+- **Storage:** Supabase Storage (menu item images, private bucket)
 - **UI:** Tailwind CSS v4, shadcn-style components, Lucide React, react-select
 - **Validation:** Zod (+ React Hook Form on auth forms)
+- **Tests:** Vitest (order status flow)
 
 ## Project structure
 
 ```
 app/
   (auth)/              # Login (public)
-  (dashboard)/         # Role-protected areas (SSR guards)
+  (dashboard)/         # Role-protected areas
     admin/             # Admin portal routes
     waiter/            # Waiter portal (POS + orders)
-  api/auth/            # Session, logout
+  api/                 # REST + auth session
 components/
-  admin/               # Admin UI (SSR + lazy client forms)
+  admin/               # Admin UI
   orders/              # Shared order list, detail, filters
-  waiter/              # POS and waiter-specific shells
-  auth/                # Auth-specific UI
-  ui/                  # Shared UI (shadcn-compatible)
+  waiter/              # POS and waiter shells
 lib/
   firebase/            # Client & Admin SDK helpers
+  supabase/            # Menu image upload + signed URLs
   mongodb/             # DB connection
-  auth/                # Client session helpers
 server/
-  auth/                # Session + route guards (server-only)
+  auth/                # Session + route guards
   actions/             # Server actions (CRUD, orders)
-  db/
-    models/            # Mongoose schemas
-    repositories/      # Data access
-types/                 # Shared TypeScript types
-validations/           # Zod schemas
-middleware.ts          # Cookie presence + auth route redirects
+  db/                  # Mongoose models & repositories
+docs/screenshots/      # README preview images
 ```
 
 ## Setup
@@ -54,31 +70,17 @@ middleware.ts          # Cookie presence + auth route redirects
 ### 1. Install dependencies
 
 ```bash
-npm install firebase firebase-admin mongoose zod react-hook-form @hookform/resolvers lucide-react react-select clsx tailwind-merge class-variance-authority @radix-ui/react-slot @radix-ui/react-label
-```
-
-Optional — align with the official shadcn CLI (components already match its patterns):
-
-```bash
-npx shadcn@latest init
-# When prompted, use the existing paths: components/ui, lib/utils, etc.
+npm install
 ```
 
 ### 2. Environment variables
-
-Copy the example file and fill in values:
 
 ```bash
 cp .env.example .env.local
 ```
 
-**Firebase client:** Firebase Console → Project settings → Your web app.
-
-**Firebase Admin:** Firebase Console → Project settings → Service accounts → Generate new private key. Map `project_id`, `client_email`, and `private_key` to the `FIREBASE_ADMIN_*` variables. Keep `\n` in the private key or use real newlines inside quotes as shown in `.env.example`.
-
-**MongoDB:** Local or Atlas connection string in `MONGODB_URI`.
-
-In Firebase Console, enable **Email/Password** sign-in under Authentication → Sign-in method. New staff accounts are created by an admin under **Admin → Staff** (not public registration).
+Fill in Firebase client + admin, `MONGODB_URI`, and Supabase vars (for menu photos).  
+Enable **Email/Password** in Firebase Console. Staff are created under **Admin → Staff** (not public `/register`).
 
 ### 3. Run the app
 
@@ -92,40 +94,19 @@ Open [http://localhost:3000](http://localhost:3000).
 
 1. User signs in with **Firebase Auth** in the browser.
 2. Client sends the Firebase **ID token** to `POST /api/auth/session`.
-3. Server verifies the token with **Firebase Admin** and sets an **httpOnly session cookie**.
-4. Server Components call `getCurrentUser()` to verify the cookie and load the user **role** from MongoDB.
-5. `middleware.ts` blocks `/admin` and `/waiter` without a session cookie; nested layouts enforce admin vs waiter.
-
-## Portal features
-
-### Admin (`/admin`)
-
-- **Dashboard** — revenue, active orders, menu/table counts
-- **Categories** — CRUD with sort order and active flag
-- **Menu items** — CRUD linked to categories
-- **Tables** — create, edit, delete (used in POS table grid)
-- **Orders** — active/all filter, shared detail panel with status actions
-- **Staff** — read-only list of MongoDB user profiles
-- **Reports** — date-range summary, status breakdown, top items
-
-### Waiter (`/waiter`)
-
-- **POS** — category tabs, menu grid, table selection, ticket submit
-- **Orders** — active/all filter, detail with same status workflow as admin
-
-## Roadmap
-
-- [x] Phase 1 — Authentication (Firebase + MongoDB roles + SSR sessions)
-- [x] Phase 2 — Categories CRUD (admin, sidebar nav, SSR + lazy forms)
-- [x] Phase 3 — Menu items CRUD (admin, linked to categories)
-- [x] Phase 4 — Orders & tables (admin tables, waiter POS + status flow)
-- [x] Phase 5 — Reporting, admin orders/staff, shared order UI, register hardening
+3. Server verifies with **Firebase Admin** and sets an **httpOnly session cookie** + portal path cookie.
+4. **`GET /api/auth/session`** and client **AuthProvider** keep UI in sync; middleware only checks cookie presence.
 
 ## Scripts
 
-| Command        | Description              |
-| -------------- | ------------------------ |
-| `npm run dev`  | Development server       |
-| `npm run build`| Production build         |
-| `npm run start`| Production server        |
-| `npm run lint` | ESLint                   |
+| Command           | Description              |
+| ----------------- | ------------------------ |
+| `npm run dev`     | Development server       |
+| `npm run build`   | Production build         |
+| `npm run start`   | Production server        |
+| `npm run lint`    | ESLint                   |
+| `npm run test`    | Unit tests (Vitest)      |
+
+## Roadmap
+
+- [x] Auth, categories, menu, tables, orders, POS, reports, Supabase menu images, admin dashboard charts

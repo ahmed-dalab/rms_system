@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Admin dashboard">
+  <rect width="960" height="540" fill="#fff8f3"/>
+  <rect x="0" y="0" width="200" height="540" fill="#1e293b"/>
+  <text x="24" y="40" font-family="system-ui,sans-serif" font-size="14" font-weight="600" fill="#f8fafc">Admin</text>
+  <text x="230" y="48" font-family="system-ui,sans-serif" font-size="20" font-weight="600" fill="#0f172a">Dashboard</text>
+  <rect x="230" y="72" width="160" height="72" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <rect x="410" y="72" width="160" height="72" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <rect x="590" y="72" width="160" height="72" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <rect x="770" y="72" width="160" height="72" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <rect x="230" y="168" width="460" height="160" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <rect x="320" y="260" width="48" height="48" fill="#ea580c" opacity="0.85"/>
+  <rect x="380" y="220" width="48" height="88" fill="#ea580c"/>
+  <rect x="440" y="240" width="48" height="68" fill="#ea580c" opacity="0.7"/>
+  <rect x="500" y="200" width="48" height="108" fill="#ea580c"/>
+  <rect x="710" y="168" width="220" height="160" rx="8" fill="#fff" stroke="#fed7aa"/>
+  <text x="480" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#64748b">RMS — Admin dashboard</text>
+</svg>

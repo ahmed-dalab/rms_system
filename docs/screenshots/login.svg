@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Login screen">
+  <rect width="960" height="540" fill="#fff8f3"/>
+  <rect x="280" y="80" width="400" height="380" rx="12" fill="#fff" stroke="#fed7aa"/>
+  <text x="480" y="150" text-anchor="middle" font-family="system-ui,sans-serif" font-size="22" font-weight="600" fill="#0f172a">Sign in</text>
+  <rect x="320" y="190" width="320" height="36" rx="6" fill="#fff8f3" stroke="#fdba74"/>
+  <rect x="320" y="250" width="320" height="36" rx="6" fill="#fff8f3" stroke="#fdba74"/>
+  <rect x="320" y="320" width="320" height="40" rx="6" fill="#ea580c"/>
+  <text x="480" y="346" text-anchor="middle" font-family="system-ui,sans-serif" font-size="14" fill="#fff">Sign in</text>
+  <text x="480" y="28" text-anchor="middle" font-family="system-ui,sans-serif" font-size="12" fill="#64748b">RMS — Login</text>
+</svg>

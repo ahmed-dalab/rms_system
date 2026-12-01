@@ -1,17 +1,19 @@
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth, type Auth } from "firebase-admin/auth";
 
+import {
+  sanitizeEnvValue,
+  sanitizePrivateKey,
+} from "@/lib/env/sanitize";
+
 export function getAdminApp(): App {
   if (getApps().length > 0) {
     return getApps()[0]!;
   }
 
-  const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_ADMIN_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_ADMIN_PRIVATE_KEY?.replace(
-    /\\n/g,
-    "\n",
-  );
+  const projectId = sanitizeEnvValue(process.env.FIREBASE_ADMIN_PROJECT_ID);
+  const clientEmail = sanitizeEnvValue(process.env.FIREBASE_ADMIN_CLIENT_EMAIL);
+  const privateKey = sanitizePrivateKey(process.env.FIREBASE_ADMIN_PRIVATE_KEY);
 
   if (!projectId || !clientEmail || !privateKey) {
     throw new Error(

@@ -27,3 +27,21 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 export function isOrderClosed(status: OrderStatus): boolean {
   return status === "paid" || status === "cancelled";
 }
+
+/** Whether `to` is allowed from `from` (complete or cancel). */
+export function isValidOrderStatusTransition(
+  from: OrderStatus,
+  to: OrderStatus,
+): boolean {
+  if (from === to) {
+    return false;
+  }
+  if (isOrderClosed(from)) {
+    return false;
+  }
+  if (to === "cancelled") {
+    return true;
+  }
+  const next = NEXT_ORDER_STATUS[from];
+  return next === to;
+}
