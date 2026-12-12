@@ -33,7 +33,7 @@ export type JournalEntryRecord = {
   id: string;
   entryDate: string;
   description: string;
-  sourceType: "order" | "adjustment" | "expense";
+  sourceType: "order" | "adjustment" | "expense" | "inventory";
   sourceId: string | null;
   idempotencyKey: string;
   lines: JournalLineRecord[];

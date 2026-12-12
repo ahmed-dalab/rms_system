@@ -1,274 +1,177 @@
-import dynamic from "next/dynamic";
+import {
+  ArrowRight, Banknote, ChefHat, Clock3, ReceiptText,
+  ShoppingBag, Table2, Users, UtensilsCrossed,
+} from "lucide-react";
 import Link from "next/link";
 
-import {
-  DataTable,
-  DataTableBody,
-  DataTableCell,
-  DataTableHead,
-  DataTableHeaderCell,
-  DataTableRow,
-} from "@/components/layout/data-table";
-import { KpiStat } from "@/components/layout/kpi-stat";
 import { RecentOrdersPanel } from "@/components/admin/dashboard/recent-orders-panel";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StatusBreakdownChart } from "@/components/admin/dashboard/status-breakdown-chart.client";
+import { ReportRangePicker } from "@/components/admin/reports/report-range-picker.client";
+import { RevenueChart } from "@/components/admin/reports/revenue-chart.client";
+import { KpiStat } from "@/components/layout/kpi-stat";
+import type { DashboardChartRange } from "@/lib/dashboard-range";
 import { formatMoney } from "@/lib/format/currency";
+import { percentChange } from "@/lib/percent-change";
+import { requireRole } from "@/server/auth/guards";
 import { countMenuItems } from "@/server/db/repositories/menu-item.repository";
 import { listRecentOrders } from "@/server/db/repositories/order.repository";
 import {
+  getCalendarDayMetrics,
   getReportSummary,
   getTodayHourlyStats,
 } from "@/server/db/repositories/report.repository";
 import { listTables } from "@/server/db/repositories/table.repository";
 import { listStaffMembers } from "@/server/db/repositories/user.repository";
-import { requireRole } from "@/server/auth/guards";
-import type { DailyRevenueStat } from "@/types/report";
+import type { TopMenuItemStat } from "@/types/report";
 
-const RevenueChart = dynamic(
-  () =>
-    import("@/components/admin/reports/revenue-chart.client").then(
-      (mod) => mod.RevenueChart,
-    ),
-  { loading: () => <Skeleton className="h-48 w-full" /> },
-);
-
-const OrdersCountChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/orders-count-chart.client").then(
-      (mod) => mod.OrdersCountChart,
-    ),
-  { loading: () => <Skeleton className="h-40 w-full" /> },
-);
-
-const StatusBreakdownChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/status-breakdown-chart.client").then(
-      (mod) => mod.StatusBreakdownChart,
-    ),
-  { loading: () => <Skeleton className="h-32 w-full" /> },
-);
-
-const HourlyActivityChart = dynamic(
-  () =>
-    import("@/components/admin/dashboard/hourly-activity-chart.client").then(
-      (mod) => mod.HourlyActivityChart,
-    ),
-  { loading: () => <Skeleton className="h-36 w-full" /> },
-);
-
-function revenueDayOverDay(daily: DailyRevenueStat[]): string | undefined {
-  if (daily.length < 2) {
-    return undefined;
-  }
-  const sorted = [...daily].sort((a, b) => a.date.localeCompare(b.date));
-  const yesterday = sorted[sorted.length - 2]!;
-  const today = sorted[sorted.length - 1]!;
-  if (yesterday.revenue === 0 && today.revenue === 0) {
-    return "No completed sales yet";
-  }
-  if (yesterday.revenue === 0) {
-    return "First revenue day this week";
-  }
-  const pct =
-    ((today.revenue - yesterday.revenue) / yesterday.revenue) * 100;
-  const sign = pct >= 0 ? "+" : "";
-  return `${sign}${pct.toFixed(0)}% vs yesterday`;
-}
-
-export async function AdminDashboardContent() {
+export async function AdminDashboardContent({ chartRange }: { chartRange: DashboardChartRange }) {
   await requireRole("admin");
-
-  const [today, week, hourly, recentOrders, menuItemCount, tables, staff] =
+  const now = new Date();
+  const yesterdayDate = new Date(now);
+  yesterdayDate.setDate(now.getDate() - 1);
+  const todaySummary = getReportSummary("today");
+  const [today, yesterday, period, hourly, recentOrders, menuItemCount, tables, staff] =
     await Promise.all([
-      getReportSummary("today"),
-      getReportSummary("7d"),
-      getTodayHourlyStats(),
+      todaySummary,
+      getCalendarDayMetrics(yesterdayDate),
+      chartRange === "today" ? todaySummary : getReportSummary(chartRange),
+      chartRange === "today" ? getTodayHourlyStats() : undefined,
       listRecentOrders(8),
       countMenuItems(),
       listTables(),
       listStaffMembers(),
     ]);
 
-  const dayHint = revenueDayOverDay(week.dailyRevenue);
-  const openTablesEstimate = Math.min(today.activeOrders, tables.length);
+  const shortcuts = [
+    { title: "Menu items", href: "/admin/menu", icon: UtensilsCrossed, count: menuItemCount },
+    { title: "Tables", href: "/admin/tables", icon: Table2, count: tables.length },
+    { title: "Staff", href: "/admin/staff", icon: Users, count: staff.length },
+  ];
 
   return (
-    <div className="space-y-8">
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 className="text-sm font-semibold text-foreground">Today</h2>
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/admin/reports">Full reports</Link>
-          </Button>
+    <div className="@container space-y-6">
+      <section aria-label="Today" className="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-4 @min-[54rem]:gap-4">
+        <KpiStat
+          tone="revenue"
+          icon={Banknote}
+          label="Revenue today"
+          value={formatMoney(today.paidRevenue)}
+          changePercent={percentChange(today.paidRevenue, yesterday.paidRevenue)}
+          hint={`${today.paidOrders} completed`}
+          href="/admin/reports?range=today"
+          hrefLabel="View today's sales report"
+        />
+        <KpiStat
+          tone="orders"
+          icon={ShoppingBag}
+          label="Orders today"
+          value={String(today.totalOrders)}
+          changePercent={percentChange(today.totalOrders, yesterday.totalOrders)}
+          hint={`${today.cancelledOrders} cancelled`}
+          href="/admin/orders?filter=all"
+          hrefLabel="View order history"
+        />
+        <KpiStat
+          tone="average"
+          icon={ReceiptText}
+          label="Avg. order"
+          value={today.paidOrders ? formatMoney(today.averagePaidTicket) : "—"}
+          changePercent={today.paidOrders ? percentChange(today.averagePaidTicket, yesterday.averagePaidTicket) : null}
+          hint="Completed today"
+        />
+        <KpiStat
+          tone="open"
+          icon={Clock3}
+          label="Open orders"
+          value={String(today.activeOrders)}
+          hint={today.activeOrders ? "Currently in service" : "All caught up"}
+          href="/admin/orders"
+          hrefLabel="View order queue"
+        />
+      </section>
+
+      <section aria-labelledby="performance" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="performance" className="text-xl font-semibold tracking-tight">Performance</h2>
+          <ReportRangePicker current={chartRange} dashboard />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiStat
-            label="Revenue today"
-            value={formatMoney(today.paidRevenue)}
-            hint={
-              dayHint ??
-              `${today.paidOrders} completed · ${today.totalOrders} total`
-            }
-            href="/admin/reports"
-            hrefLabel="Reports"
+        <div className="grid gap-4 @min-[48rem]:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)]">
+          <RevenueChart
+            key={chartRange}
+            data={period.dailyRevenue}
+            hourly={hourly?.filter((slot) => slot.hour <= now.getHours())}
           />
-          <KpiStat
-            label="Avg. ticket today"
-            value={formatMoney(today.averagePaidTicket)}
-            hint="Completed orders only"
-          />
-          <KpiStat
-            label="Open orders"
-            value={String(today.activeOrders)}
-            hint={
-              openTablesEstimate > 0
-                ? `~${openTablesEstimate} table${openTablesEstimate === 1 ? "" : "s"} in service`
-                : "Nothing pending on the floor"
-            }
-            href="/admin/orders"
-            hrefLabel="View orders"
-          />
-          <KpiStat
-            label="Completed today"
-            value={String(today.paidOrders)}
-            hint={`${today.cancelledOrders} cancelled`}
-            href="/admin/orders?filter=all"
-            hrefLabel="Order history"
-          />
+          <StatusBreakdownChart rows={period.statusBreakdown} />
         </div>
       </section>
 
-      <section className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-3 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-foreground">
-            Last 7 days — revenue
-          </h2>
-          <div className="rounded-md border border-border bg-card p-4">
-            <RevenueChart data={week.dailyRevenue} />
-          </div>
+      <div className="grid items-start gap-4 @min-[52rem]:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)]">
+        <section className="surface">
+          <PanelHeader title="Recent orders" href="/admin/orders?filter=all" link="All orders" />
+          <RecentOrdersPanel orders={recentOrders} />
+        </section>
+        <div className="grid min-w-0 gap-4">
+          <section className="surface">
+            <PanelHeader title="Top sellers" href="/admin/menu" link="Menu" />
+            <TopSellers items={period.topItems} range={chartRange} />
+          </section>
+          <nav aria-label="Manage restaurant" className="surface grid grid-cols-3 divide-x divide-border">
+            {shortcuts.map(({ title, href, icon: Icon, count }) => (
+              <Link key={href} href={href}
+                className="flex flex-col items-center gap-1 rounded-xl py-4 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-primary">
+                <Icon aria-hidden className="size-4" />
+                <span className="text-base font-semibold text-foreground tabular-nums">{count}</span>
+                {title}
+              </Link>
+            ))}
+          </nav>
         </div>
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Today by hour
-          </h2>
-          <div className="rounded-md border border-border bg-card p-4">
-            <HourlyActivityChart data={hourly} />
-          </div>
-        </div>
-      </section>
+      </div>
+    </div>
+  );
+}
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Last 7 days — order volume
-          </h2>
-          <div className="rounded-md border border-border bg-card p-4">
-            <OrdersCountChart data={week.dailyRevenue} />
-          </div>
-        </div>
-        <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Today — order status
-          </h2>
-          <div className="rounded-md border border-border bg-card p-4">
-            <StatusBreakdownChart rows={today.statusBreakdown} />
-          </div>
-        </div>
-      </section>
+function PanelHeader({ title, href, link }: { title: string; href: string; link: string }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-4 sm:px-5">
+      <h2 className="surface-title">{title}</h2>
+      <Link href={href} className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline">
+        {link}<ArrowRight aria-hidden className="size-3.5" />
+      </Link>
+    </div>
+  );
+}
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Top sellers today
-            </h2>
-            <Link
-              href="/admin/menu"
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              Menu
-            </Link>
-          </div>
-          {today.topItems.length === 0 ? (
-            <p className="rounded-md border border-border bg-card p-4 text-sm text-muted-foreground">
-              No completed sales yet today.
-            </p>
-          ) : (
-            <DataTable>
-              <DataTableHead>
-                <DataTableHeaderCell>Item</DataTableHeaderCell>
-                <DataTableHeaderCell align="right">Qty</DataTableHeaderCell>
-                <DataTableHeaderCell align="right">Revenue</DataTableHeaderCell>
-              </DataTableHead>
-              <DataTableBody>
-                {today.topItems.slice(0, 6).map((item) => (
-                  <DataTableRow key={item.name}>
-                    <DataTableCell className="font-medium">
-                      {item.name}
-                    </DataTableCell>
-                    <DataTableCell align="right">
-                      {item.quantitySold}
-                    </DataTableCell>
-                    <DataTableCell align="right" className="font-medium">
-                      {formatMoney(item.revenue)}
-                    </DataTableCell>
-                  </DataTableRow>
-                ))}
-              </DataTableBody>
-            </DataTable>
-          )}
-        </div>
+function TopSellers({ items, range }: { items: TopMenuItemStat[]; range: DashboardChartRange }) {
+  const label = range === "today" ? "Today" : range === "7d" ? "Last 7 days" : "Last 30 days";
+  if (!items.length) {
+    return (
+      <p className="grid justify-items-center gap-3 p-8 text-center text-sm text-muted-foreground">
+        <ChefHat aria-hidden className="size-8" />
+        {label} · No completed sales
+      </p>
+    );
+  }
 
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              Recent activity
-            </h2>
-            <Link
-              href="/admin/orders"
-              className="text-xs font-medium text-primary hover:underline"
-            >
-              All orders
-            </Link>
-          </div>
-          <div className="rounded-md border border-border bg-card px-3">
-            <RecentOrdersPanel orders={recentOrders} />
-          </div>
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">Setup</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <KpiStat
-            label="7-day revenue"
-            value={formatMoney(week.paidRevenue)}
-            hint={`${week.paidOrders} completed orders`}
-            href="/admin/reports"
-            hrefLabel="Reports"
-          />
-          <KpiStat
-            label="Menu items"
-            value={String(menuItemCount)}
-            href="/admin/menu"
-            hrefLabel="Manage menu"
-          />
-          <KpiStat
-            label="Tables"
-            value={String(tables.length)}
-            href="/admin/tables"
-            hrefLabel="Manage tables"
-          />
-          <KpiStat
-            label="Staff"
-            value={String(staff.length)}
-            hint="Waiters with portal access"
-            href="/admin/staff"
-            hrefLabel="Staff"
-          />
-        </div>
-      </section>
+  return (
+    <div className="px-4 sm:px-5">
+      <div className="flex justify-between pt-4 text-xs text-muted-foreground">
+        <span>{label}</span><span>Revenue</span>
+      </div>
+      <ol className="divide-y divide-border/70 tabular-nums">
+        {items.slice(0, 6).map((item, index) => (
+          <li key={item.name} className="group flex items-center gap-3 py-3">
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground group-first:bg-accent group-first:text-primary">
+              {index + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium" title={item.name}>{item.name}</p>
+              <p className="text-xs text-muted-foreground">{item.quantitySold} sold</p>
+            </div>
+            <span className="text-right text-sm font-semibold">{formatMoney(item.revenue)}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

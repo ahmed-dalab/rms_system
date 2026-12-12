@@ -12,7 +12,7 @@ import {
   APP_MAIN_PADDING_CLASS,
   APP_SHELL_MAIN_CLASS,
 } from "@/lib/constants/layout";
-import { requireUser } from "@/server/auth/guards";
+import { requireRole } from "@/server/auth/guards";
 import { cn } from "@/lib/utils";
 
 type AdminAppLayoutProps = {
@@ -20,7 +20,7 @@ type AdminAppLayoutProps = {
 };
 
 export async function AdminAppLayout({ children }: AdminAppLayoutProps) {
-  const user = await requireUser();
+  const user = await requireRole("admin");
 
   return (
     <SidebarProvider>

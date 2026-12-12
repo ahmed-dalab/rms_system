@@ -10,8 +10,10 @@ import type {
   TopMenuItemStat,
 } from "@/types/report";
 
-function startDateForRange(range: ReportRange): Date | null {
-  const now = new Date();
+// Keep the chart buckets on the same local calendar as the KPI boundaries.
+const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function startDateForRange(range: ReportRange, now: Date): Date | null {
   if (range === "all") {
     return null;
   }
@@ -20,20 +22,23 @@ function startDateForRange(range: ReportRange): Date | null {
   }
   const days = range === "7d" ? 7 : 30;
   const start = new Date(now);
-  start.setDate(start.getDate() - days);
+  start.setDate(start.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
   return start;
 }
 
 function dateKey(d: Date): string {
-  return d.toISOString().slice(0, 10);
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
 }
 
 export async function getReportSummary(
   range: ReportRange,
 ): Promise<ReportSummary> {
   return withDb(async () => {
-    const from = startDateForRange(range);
+    const now = new Date();
+    const from = startDateForRange(range, now);
     const createdAtFilter = from ? { createdAt: { $gte: from } } : {};
 
     const [orders, statusAgg, topItemsAgg, dailyAgg, activeOrders] =
@@ -83,7 +88,7 @@ export async function getReportSummary(
           {
             $group: {
               _id: {
-                $dateToString: { format: "%Y-%m-%d", date: "$createdAt" },
+                $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: timeZone },
               },
               revenue: { $sum: "$subtotal" },
               orderCount: { $sum: 1 },
@@ -119,9 +124,7 @@ export async function getReportSummary(
       orderCount: row.orderCount,
     }));
 
-    if (range === "7d" || range === "today") {
-      fillDailyGaps(dailyRevenue, range === "today" ? 1 : 7);
-    }
+    if (from) fillDailyGaps(dailyRevenue, from, now);
 
     return {
       range,
@@ -152,7 +155,7 @@ export async function getTodayHourlyStats(): Promise<HourlyOrderStat[]> {
       { $match: { createdAt: { $gte: start } } },
       {
         $group: {
-          _id: { $hour: "$createdAt" },
+          _id: { $hour: { date: "$createdAt", timezone: timeZone } },
           orderCount: { $sum: 1 },
           completedRevenue: {
             $sum: {
@@ -178,12 +181,41 @@ export async function getTodayHourlyStats(): Promise<HourlyOrderStat[]> {
   });
 }
 
-function fillDailyGaps(stats: DailyRevenueStat[], dayCount: number) {
+export type CalendarDayMetrics = {
+  totalOrders: number;
+  paidOrders: number;
+  paidRevenue: number;
+  averagePaidTicket: number;
+};
+
+export async function getCalendarDayMetrics(
+  day: Date,
+): Promise<CalendarDayMetrics> {
+  return withDb(async () => {
+    const start = new Date(day);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(day);
+    end.setHours(23, 59, 59, 999);
+    const createdAtFilter = { createdAt: { $gte: start, $lte: end } };
+
+    const orders = await OrderModel.find(createdAtFilter).lean();
+    const paidOrders = orders.filter((o) => o.status === "paid");
+    const paidRevenue = paidOrders.reduce((sum, o) => sum + o.subtotal, 0);
+    const averagePaidTicket =
+      paidOrders.length > 0 ? paidRevenue / paidOrders.length : 0;
+
+    return {
+      totalOrders: orders.length,
+      paidOrders: paidOrders.length,
+      paidRevenue,
+      averagePaidTicket,
+    };
+  });
+}
+
+function fillDailyGaps(stats: DailyRevenueStat[], start: Date, today: Date) {
   const map = new Map(stats.map((s) => [s.date, s]));
-  const today = new Date();
-  for (let i = dayCount - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
+  for (const d = new Date(start); d <= today; d.setDate(d.getDate() + 1)) {
     const key = dateKey(d);
     if (!map.has(key)) {
       stats.push({ date: key, revenue: 0, orderCount: 0 });

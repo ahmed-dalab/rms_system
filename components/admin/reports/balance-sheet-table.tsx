@@ -25,7 +25,7 @@ function SectionLines({ section }: { section: BalanceSheetSection }) {
                 <p className="font-medium">{line.accountName}</p>
                 <p className="text-xs text-muted-foreground">{line.accountCode}</p>
               </div>
-              <span className="shrink-0 font-medium tabular-nums">
+              <span className="print-money shrink-0 font-medium tabular-nums">
                 {formatMoney(line.amount)}
               </span>
             </li>
@@ -46,15 +46,15 @@ function ColumnFooter({
   return (
     <div className="flex items-center justify-between gap-4 border-t border-border bg-muted/20 px-4 py-3 text-sm font-semibold">
       <span>{label}</span>
-      <span className="tabular-nums">{formatMoney(amount)}</span>
+      <span className="print-money tabular-nums">{formatMoney(amount)}</span>
     </div>
   );
 }
 
 export function BalanceSheetTable({ report }: BalanceSheetTableProps) {
   return (
-    <div className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-border">
+    <div className="print-report surface overflow-hidden">
+      <div className="grid lg:grid-cols-2 lg:divide-x lg:divide-border print:grid-cols-2 print:divide-x">
         {/* Left: assets */}
         <div className="flex flex-col border-b border-border lg:border-b-0">
           <SectionLines section={report.assets} />
@@ -76,20 +76,20 @@ export function BalanceSheetTable({ report }: BalanceSheetTableProps) {
       </div>
 
       {/* Bottom: balance */}
-      <div className="grid border-t-2 border-primary/30 bg-muted/30 lg:grid-cols-2 lg:divide-x lg:divide-border">
-        <div className="flex items-center justify-between gap-4 border-b border-border px-4 py-4 lg:border-b-0">
+      <div className="grid border-t border-border bg-muted/50 lg:grid-cols-2 lg:divide-x lg:divide-border print:grid-cols-2">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border px-4 py-4 lg:border-b-0">
           <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Total assets
           </span>
-          <span className="text-xl font-bold tabular-nums text-primary">
+          <span className="print-money text-xl font-bold tabular-nums text-primary">
             {formatMoney(report.totalAssets)}
           </span>
         </div>
-        <div className="flex items-center justify-between gap-4 px-4 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-4">
           <span className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Total liabilities & equity
           </span>
-          <span className="text-xl font-bold tabular-nums">
+          <span className="print-money text-xl font-bold tabular-nums">
             {formatMoney(report.totalLiabilitiesAndEquity)}
           </span>
         </div>

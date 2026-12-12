@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useSidebar } from "@/components/layout/sidebar-provider";
 import { cn } from "@/lib/utils";
 
 type SidebarNavLinkProps = {
@@ -15,6 +16,9 @@ type SidebarNavLinkProps = {
   nested?: boolean;
 };
 
+export const sidebarRowClass =
+  "relative flex h-11 w-full cursor-pointer items-center gap-3 rounded-[10px] px-3.5 text-sm font-medium whitespace-nowrap text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent/65 hover:text-sidebar-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sidebar-ring";
+
 export function SidebarNavLink({
   href,
   label,
@@ -24,14 +28,19 @@ export function SidebarNavLink({
   disabled,
   nested = false,
 }: SidebarNavLinkProps) {
+  const { collapsed } = useSidebar();
+
   if (disabled) {
     return (
       <span
-        className="flex h-10 cursor-not-allowed items-center gap-3 rounded-lg px-3 text-sm text-sidebar-muted"
-        title="Coming soon"
+        aria-disabled
+        className={cn(
+          "flex h-11 cursor-not-allowed items-center gap-3 rounded-lg px-3.5 text-sm text-sidebar-muted/70",
+          collapsed && "justify-center px-0",
+        )}
       >
-        <Icon className="size-[1.125rem] shrink-0 opacity-40" />
-        {label}
+        <Icon className="size-[1.125rem] shrink-0" />
+        <span className={cn(collapsed && "sr-only")}>{label}</span>
       </span>
     );
   }
@@ -39,39 +48,40 @@ export function SidebarNavLink({
   return (
     <Link
       href={href}
-      onClick={onNavigate}
+      onNavigate={onNavigate}
+      title={collapsed ? label : undefined}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "relative flex items-center gap-3 rounded-lg px-3 text-sm font-medium transition-all",
-        nested ? "h-9 text-[13px]" : "h-10",
-        active
-          ? "bg-primary/15 text-sidebar-foreground shadow-sm ring-1 ring-primary/20"
-          : "text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+        sidebarRowClass,
+        collapsed && "justify-center px-0",
+        nested && "h-10 px-3 text-[13px]",
+        active &&
+          "bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent",
       )}
     >
-      {active ? (
+      {active && !nested && (
         <span
-          className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-primary"
+          className="absolute left-0 h-5 w-[3px] rounded-r-full bg-brand"
           aria-hidden
         />
-      ) : null}
+      )}
       {nested ? (
         <span
           className={cn(
             "size-1.5 shrink-0 rounded-full",
-            active ? "bg-primary" : "bg-sidebar-muted",
+            active ? "bg-orange-400" : "bg-sidebar-muted/60",
           )}
           aria-hidden
         />
       ) : (
         <Icon
           className={cn(
-            "size-[1.125rem] shrink-0",
-            active ? "text-primary" : "text-sidebar-muted",
+            "size-[1.1875rem] shrink-0 stroke-[1.8]",
+            active ? "text-orange-400" : "text-sidebar-muted",
           )}
         />
       )}
-      {label}
+      <span className={cn("truncate", collapsed && "sr-only")}>{label}</span>
     </Link>
   );
 }

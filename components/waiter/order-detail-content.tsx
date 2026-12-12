@@ -1,7 +1,10 @@
+import { ArrowLeft } from "lucide-react";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { WaiterPageShell } from "@/components/waiter/waiter-page-shell";
+import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import { Button } from "@/components/ui/button";
 import { formatOrderTableTitle } from "@/lib/format/order-display";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/server/auth/guards";
@@ -29,15 +32,17 @@ export async function OrderDetailContent({ orderId }: OrderDetailContentProps) {
   }
 
   return (
-    <WaiterPageShell
-      title={formatOrderTableTitle(order.tableLabel)}
-      description={`Order placed ${new Date(order.createdAt).toLocaleString()}`}
-    >
-      <OrderDetailPanel
-        order={order}
-        backHref="/waiter/orders"
-        backLabel="Back to orders"
-      />
-    </WaiterPageShell>
+    <div className="mx-auto max-w-5xl space-y-4 px-4 py-4 sm:px-6">
+      <Button asChild variant="ghost" className="-ml-3 min-h-11 px-3 text-muted-foreground">
+        <Link href="/waiter/orders"><ArrowLeft /> Orders</Link>
+      </Button>
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere sm:text-3xl">
+          {formatOrderTableTitle(order.tableLabel)}
+        </h1>
+        <OrderStatusBadge status={order.status} />
+      </header>
+      <OrderDetailPanel order={order} compact />
+    </div>
   );
 }

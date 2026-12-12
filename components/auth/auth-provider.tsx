@@ -6,18 +6,19 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
 import { fetchSession } from "@/lib/auth/session-api";
-import type { AuthContextValue, AuthStatus } from "@/lib/auth/session-types";
-import type { SessionUser } from "@/types/user";
+import type { AuthContextValue } from "@/lib/auth/session-types";
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+type SessionState = Omit<AuthContextValue, "refresh">;
 
 function applySessionResult(
   body: Awaited<ReturnType<typeof fetchSession>>,
-): Pick<AuthContextValue, "status" | "user" | "redirectTo" | "errorMessage"> {
+): SessionState {
   if (body.ok) {
     return {
       status: "authenticated",
@@ -45,42 +46,45 @@ function applySessionResult(
   };
 }
 
+async function loadSession(): Promise<SessionState> {
+  try {
+    return applySessionResult(await fetchSession());
+  } catch {
+    return {
+      status: "error",
+      user: null,
+      redirectTo: null,
+      errorMessage: "Could not verify session. Check your connection.",
+    };
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>("loading");
-  const [user, setUser] = useState<SessionUser | null>(null);
-  const [redirectTo, setRedirectTo] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [session, setSession] = useState<SessionState>({
+    status: "loading", user: null, redirectTo: null, errorMessage: null,
+  });
+  const request = useRef(0);
 
   const refresh = useCallback(async () => {
-    setStatus("loading");
-    try {
-      const body = await fetchSession();
-      const next = applySessionResult(body);
-      setStatus(next.status);
-      setUser(next.user);
-      setRedirectTo(next.redirectTo);
-      setErrorMessage(next.errorMessage);
-    } catch {
-      setStatus("error");
-      setUser(null);
-      setRedirectTo(null);
-      setErrorMessage("Could not verify session. Check your connection.");
-    }
+    const id = ++request.current;
+    setSession((prev) => ({ ...prev, status: "loading" }));
+    const next = await loadSession();
+    if (id === request.current) setSession(next);
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    // The initial request can finish after the user has already signed in.
+    const id = ++request.current;
+    let disposed = false;
+    void loadSession().then((next) => {
+      if (!disposed && id === request.current) setSession(next);
+    });
+    return () => { disposed = true; };
+  }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({
-      status,
-      user,
-      redirectTo,
-      errorMessage,
-      refresh,
-    }),
-    [status, user, redirectTo, errorMessage, refresh],
+    () => ({ ...session, refresh }),
+    [session, refresh],
   );
 
   return (

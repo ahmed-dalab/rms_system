@@ -1,4 +1,5 @@
-import { UtensilsCrossed } from "lucide-react";
+import { ChefHat } from "lucide-react";
+import { ServiceIllustration } from "@/components/auth/service-illustration";
 
 export default function AuthLayout({
   children,
@@ -6,35 +7,27 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="grid min-h-svh w-full lg:grid-cols-2">
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-sidebar p-10 text-sidebar-foreground lg:flex">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(234,88,12,0.22),transparent_55%)]" />
-        <div className="relative">
-          <div className="flex size-12 items-center justify-center rounded-2xl bg-primary text-lg font-bold text-primary-foreground shadow-lg shadow-primary/30">
-            R
-          </div>
-          <p className="mt-8 text-3xl font-semibold leading-tight tracking-tight">
-            Run your restaurant floor with confidence.
+    <main className="grid min-h-svh w-full bg-card lg:grid-cols-2 lg:p-4">
+      <div className="hidden flex-col justify-between gap-8 overflow-hidden rounded-3xl bg-sidebar py-10 text-orange-50 lg:flex">
+        <div className="flex items-center gap-3 px-[8%] text-2xl font-bold tracking-tight">
+          <ChefHat className="size-9 text-brand" aria-hidden />
+          RMS
+        </div>
+        <div className="mx-auto w-full max-w-[min(50rem,75svh)]">
+          <ServiceIllustration />
+        </div>
+        <div className="px-[8%]">
+          <p className="font-serif text-[clamp(2.5rem,4vw,4.5rem)] leading-tight tracking-tight">
+            Ready for <em>service.</em>
           </p>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-sidebar-muted">
-            One system for admins and waiters — menu, tables, POS, and live
-            orders without the clutter.
+          <p className="mt-3 leading-relaxed text-sidebar-muted">
+            Manage your menu, tables and orders in one place.
           </p>
         </div>
-        <ul className="relative space-y-3 text-sm text-sidebar-muted">
-          <li className="flex items-center gap-2">
-            <UtensilsCrossed className="size-4 text-primary" />
-            Real-time order flow from table to completion
-          </li>
-          <li className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-primary" />
-            Role-based admin and waiter portals
-          </li>
-        </ul>
       </div>
-      <div className="flex items-center justify-center bg-background px-4 py-12 lg:px-10">
+      <div className="flex items-center justify-center px-6 py-12 lg:px-10">
         {children}
       </div>
-    </div>
+    </main>
   );
 }

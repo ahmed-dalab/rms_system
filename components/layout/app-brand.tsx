@@ -1,3 +1,4 @@
+import { ChefHat } from "lucide-react";
 import Link from "next/link";
 
 import { cn } from "@/lib/utils";
@@ -6,26 +7,36 @@ type AppBrandProps = {
   href: string;
   subtitle: string;
   className?: string;
+  /** Icons-only sidebar: show mark only */
+  compact?: boolean;
+  onNavigate?: () => void;
 };
 
-export function AppBrand({ href, subtitle, className }: AppBrandProps) {
+export function AppBrand({
+  href,
+  subtitle,
+  className,
+  compact,
+  onNavigate,
+}: AppBrandProps) {
   return (
     <Link
       href={href}
+      onNavigate={onNavigate}
+      title={compact ? `RMS — ${subtitle}` : undefined}
       className={cn(
-        "group flex items-center gap-3 rounded-lg px-1 py-0.5 transition-opacity hover:opacity-95",
+        "flex min-w-0 items-center gap-3 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring",
         className,
       )}
     >
-      <span className="relative flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground shadow-md shadow-primary/25 ring-2 ring-primary/20">
-        R
-        <span className="absolute -inset-0.5 -z-10 rounded-xl bg-primary/30 blur-sm opacity-0 transition-opacity group-hover:opacity-100" />
-      </span>
-      <span className="min-w-0 leading-tight">
-        <p className="truncate text-base font-semibold tracking-tight text-sidebar-foreground">
+      <ChefHat className="size-9 shrink-0 text-brand" strokeWidth={2.1} aria-hidden />
+      <span className={cn("min-w-0", compact && "sr-only")}>
+        <span className="block text-[1.375rem] leading-6 font-bold tracking-tight text-sidebar-foreground">
           RMS
-        </p>
-        <p className="truncate text-xs text-sidebar-muted">{subtitle}</p>
+        </span>
+        <span className="mt-0.5 block truncate text-xs text-sidebar-muted">
+          {subtitle}
+        </span>
       </span>
     </Link>
   );

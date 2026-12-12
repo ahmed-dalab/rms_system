@@ -33,7 +33,7 @@ function toJournalEntryRecord(doc: JournalEntryDocument): JournalEntryRecord {
 export async function insertJournalEntry(input: {
   entryDate: Date;
   description: string;
-  sourceType: "order" | "adjustment" | "expense";
+  sourceType: "order" | "adjustment" | "expense" | "inventory";
   sourceId?: string | null;
   idempotencyKey: string;
   lines: JournalLineRecord[];

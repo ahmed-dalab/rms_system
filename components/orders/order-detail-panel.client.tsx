@@ -1,68 +1,44 @@
 "use client";
 
-import { ArrowLeft, CheckCircle2, Loader2, StickyNote } from "lucide-react";
+import { ArrowLeft, StickyNote } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
 
+import { OrderDetailActions } from "@/components/orders/order-detail-actions.client";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { OrderStatusSteps } from "@/components/orders/order-status-steps";
-import { ActionMessage } from "@/components/ui/action-message";
-import { Button } from "@/components/ui/button";
-import {
-  NEXT_ORDER_ACTION_LABEL,
-  NEXT_ORDER_STATUS,
-  isOrderClosed,
-} from "@/lib/constants/order-flow";
 import { OrderTotalsSummary } from "@/components/orders/order-totals-summary";
+import { ElapsedTime } from "@/components/orders/elapsed-time.client";
+import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format/currency";
-import { orderStaffRoleLabel } from "@/lib/format/order-display";
 import {
-  cancelOrderAction,
-  updateOrderStatusAction,
-  type OrderActionState,
-} from "@/server/actions/order.actions";
+  formatOrderTableTitle,
+  orderStaffRoleLabel,
+} from "@/lib/format/order-display";
+import { isOrderClosed } from "@/lib/constants/order-flow";
+import { useLgViewport } from "@/lib/hooks/use-lg-viewport";
 import type { OrderRecord } from "@/types/order";
-
-const initialState: OrderActionState = { ok: false, message: "" };
 
 type OrderDetailPanelProps = {
   order: OrderRecord;
+  compact?: boolean;
   backHref?: string;
   backLabel?: string;
 };
 
 export function OrderDetailPanel({
   order,
+  compact = false,
   backHref,
   backLabel = "Back to orders",
 }: OrderDetailPanelProps) {
-  const router = useRouter();
-  const [statusState, statusAction, statusPending] = useActionState(
-    updateOrderStatusAction,
-    initialState,
-  );
-  const [cancelState, cancelAction, cancelPending] = useActionState(
-    cancelOrderAction,
-    initialState,
-  );
-
-  const nextStatus = NEXT_ORDER_STATUS[order.status];
+  const isLg = useLgViewport();
   const closed = isOrderClosed(order.status);
   const itemCount = order.items.reduce((sum, line) => sum + line.quantity, 0);
-  const message = statusState.message || cancelState.message;
-  const messageOk = statusState.ok || cancelState.ok;
-
-  useEffect(() => {
-    if (statusState.ok || cancelState.ok) {
-      router.refresh();
-    }
-  }, [statusState.ok, cancelState.ok, router]);
 
   return (
-    <div className="space-y-4">
+    <div className={closed ? "space-y-4" : "space-y-4 pb-[calc(12rem+env(safe-area-inset-bottom))] lg:pb-0"}>
       {backHref ? (
-        <Button asChild variant="ghost" size="sm" className="-ml-2 h-8 w-fit">
+        <Button asChild variant="ghost" size="sm" className="-ml-2 h-10 w-fit">
           <Link href={backHref}>
             <ArrowLeft />
             {backLabel}
@@ -70,9 +46,9 @@ export function OrderDetailPanel({
         </Button>
       ) : null}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-4">
-          <section className="overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+          <section className="surface overflow-hidden">
             <header className="flex items-center justify-between border-b border-border px-4 py-3">
               <h2 className="text-sm font-semibold">Items</h2>
               <span className="text-xs text-muted-foreground">
@@ -85,11 +61,11 @@ export function OrderDetailPanel({
                   key={`${line.menuItemId}-${line.name}`}
                   className="flex items-center gap-3 px-4 py-3 text-sm"
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-bold text-accent-foreground tabular-nums">
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-xs font-bold text-accent-foreground tabular-nums">
                     {line.quantity}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{line.name}</p>
+                    <p className="font-medium wrap-anywhere">{line.name}</p>
                     <p className="text-xs text-muted-foreground tabular-nums">
                       {formatMoney(line.price)} each
                     </p>
@@ -101,7 +77,7 @@ export function OrderDetailPanel({
               ))}
             </ul>
             <footer className="border-t border-border bg-muted/40 px-4 py-3">
-              <OrderTotalsSummary subtotal={order.subtotal} />
+              <OrderTotalsSummary subtotal={order.subtotal} vatBps={order.vatBps} />
             </footer>
           </section>
 
@@ -118,20 +94,25 @@ export function OrderDetailPanel({
           ) : null}
         </div>
 
-        <aside className="space-y-4 rounded-lg border border-border bg-card p-4 shadow-sm lg:sticky lg:top-20">
+        <aside className="surface space-y-4 p-4 lg:sticky lg:top-20">
+          {!compact && (
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 Table
               </p>
               <p className="text-2xl font-bold leading-tight">
-                {order.tableLabel}
+                {formatOrderTableTitle(order.tableLabel)}
               </p>
+              <div className="mt-1">
+                <ElapsedTime since={order.createdAt} />
+              </div>
             </div>
             <OrderStatusBadge status={order.status} />
           </div>
+          )}
 
-          <dl className="grid grid-cols-2 gap-3 border-y border-border py-3 text-sm">
+          <dl className={`grid grid-cols-2 gap-3 text-sm ${compact ? "" : "border-y border-border py-3"}`}>
             <div>
               <dt className="text-xs text-muted-foreground">
                 {orderStaffRoleLabel(order.takenByRole)}
@@ -141,7 +122,8 @@ export function OrderDetailPanel({
             <div>
               <dt className="text-xs text-muted-foreground">Placed</dt>
               <dd className="font-medium" suppressHydrationWarning>
-                {new Date(order.createdAt).toLocaleTimeString([], {
+                {new Date(order.createdAt).toLocaleString(undefined, {
+                  ...(compact ? { month: "short", day: "numeric" } as const : {}),
                   hour: "2-digit",
                   minute: "2-digit",
                 })}
@@ -149,53 +131,21 @@ export function OrderDetailPanel({
             </div>
           </dl>
 
-          <OrderStatusSteps status={order.status} />
+          {!compact && <OrderStatusSteps status={order.status} />}
 
-          {!closed ? (
-            <div className="space-y-2 border-t border-border pt-4">
-              {nextStatus ? (
-                <form action={statusAction}>
-                  <input type="hidden" name="id" value={order.id} />
-                  <input type="hidden" name="status" value={nextStatus} />
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={statusPending || cancelPending}
-                  >
-                    {statusPending ? (
-                      <Loader2 className="animate-spin" />
-                    ) : (
-                      <CheckCircle2 />
-                    )}
-                    {NEXT_ORDER_ACTION_LABEL[order.status]}
-                  </Button>
-                </form>
-              ) : null}
-              <form action={cancelAction}>
-                <input type="hidden" name="id" value={order.id} />
-                <Button
-                  type="submit"
-                  variant="ghost"
-                  className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  disabled={statusPending || cancelPending}
-                >
-                  {cancelPending ? <Loader2 className="animate-spin" /> : null}
-                  Cancel order
-                </Button>
-              </form>
+          {!closed && isLg ? (
+            <div className="border-t border-border pt-4">
+              <OrderDetailActions orderId={order.id} status={order.status} />
             </div>
-          ) : null}
-
-          {message ? (
-            <ActionMessage
-              message={message}
-              ok={messageOk}
-              size="sm"
-              className="text-center"
-            />
           ) : null}
         </aside>
       </div>
+
+      {!closed && !isLg ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 max-h-[55dvh] overflow-y-auto border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg">
+          <OrderDetailActions orderId={order.id} status={order.status} />
+        </div>
+      ) : null}
     </div>
   );
 }

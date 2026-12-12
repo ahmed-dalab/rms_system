@@ -1,4 +1,5 @@
 import { LogoutButton } from "@/components/auth/logout-button";
+import { SidebarBreadcrumb } from "@/components/layout/sidebar-breadcrumb";
 import { SidebarTrigger } from "@/components/layout/sidebar-trigger";
 import { UserChip } from "@/components/layout/user-chip";
 import type { SessionUser } from "@/types/user";
@@ -8,27 +9,25 @@ type DashboardTopbarProps = {
   portalLabel: string;
 };
 
-export function DashboardTopbar({ user, portalLabel }: DashboardTopbarProps) {
-  const displayName = user.displayName?.split(" ")[0] ?? "there";
+// Both POS layouts calculate their available height from this 3.5rem bar.
+const topbarClass =
+  "app-print-hide sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-card px-4 md:px-6 lg:px-8";
 
+export function DashboardTopbar({ user, portalLabel }: DashboardTopbarProps) {
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-card/80 px-4 shadow-sm shadow-black/[0.03] backdrop-blur-md md:px-8">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className={topbarClass}>
+      <div className="-ml-2 flex min-w-0 items-center gap-2.5 lg:gap-4">
         <SidebarTrigger />
-        <div className="hidden min-w-0 sm:block">
-          <p className="truncate text-sm font-semibold text-foreground">
-            Welcome back, {displayName}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">{portalLabel} portal</p>
-        </div>
-        <p className="truncate text-sm font-medium text-muted-foreground sm:hidden">
-          {portalLabel}
-        </p>
+        <span className="hidden h-5 w-px shrink-0 bg-border sm:block" aria-hidden />
+        <SidebarBreadcrumb portalLabel={portalLabel} />
       </div>
-      <div className="flex items-center gap-2 md:gap-3">
+      <div className="-mr-2 flex shrink-0 items-center gap-2 lg:gap-4">
         <UserChip user={user} />
-        <span className="hidden h-6 w-px bg-border md:block" aria-hidden />
-        <LogoutButton variant="ghost" className="text-muted-foreground" />
+        <span className="h-5 w-px bg-border" aria-hidden />
+        <LogoutButton
+          variant="ghost"
+          className="rounded-lg px-2.5 text-[13px] text-muted-foreground [&_span]:hidden lg:[&_span]:inline"
+        />
       </div>
     </header>
   );
@@ -36,9 +35,9 @@ export function DashboardTopbar({ user, portalLabel }: DashboardTopbarProps) {
 
 export function DashboardTopbarFallback() {
   return (
-    <header className="flex h-14 shrink-0 items-center justify-between border-b border-border bg-card/90 px-4 md:px-8">
-      <div className="h-9 w-40 animate-pulse rounded-lg bg-muted" />
-      <div className="h-9 w-32 animate-pulse rounded-lg bg-muted" />
+    <header className={topbarClass} aria-hidden>
+      <div className="h-5 w-36 rounded-md bg-muted motion-safe:animate-pulse" />
+      <div className="h-8 w-20 rounded-lg bg-muted motion-safe:animate-pulse sm:w-40" />
     </header>
   );
 }

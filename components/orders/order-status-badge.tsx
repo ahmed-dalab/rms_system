@@ -1,20 +1,26 @@
-import { Badge } from "@/components/ui/badge";
-import { ORDER_STATUS_LABEL } from "@/lib/constants/order-flow";
+import { getOrderStatusMeta } from "@/components/orders/order-status";
+import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/types/order";
 
-const variants: Record<
-  OrderStatus,
-  "default" | "secondary" | "muted" | "outline"
-> = {
-  pending: "default",
-  preparing: "default",
-  served: "default",
-  paid: "secondary",
-  cancelled: "muted",
+type OrderStatusBadgeProps = {
+  status: OrderStatus;
+  className?: string;
 };
 
-export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+export function OrderStatusBadge({ status, className }: OrderStatusBadgeProps) {
+  const meta = getOrderStatusMeta(status);
+  const Icon = meta.icon;
+
   return (
-    <Badge variant={variants[status]}>{ORDER_STATUS_LABEL[status]}</Badge>
+    <span
+      className={cn(
+        "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold",
+        meta.badgeClassName,
+        className,
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden />
+      {meta.label}
+    </span>
   );
 }

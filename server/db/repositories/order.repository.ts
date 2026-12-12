@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 
+import { LEGACY_VAT_BPS } from "@/lib/constants/tax";
 import {
   OrderModel,
   type OrderDocument,
@@ -48,6 +49,7 @@ function toOrderRecord(doc: PopulatedOrder): OrderRecord {
     status: doc.status as OrderStatus,
     items,
     subtotal: doc.subtotal,
+    vatBps: doc.vatBps ?? LEGACY_VAT_BPS,
     notes: doc.notes ?? null,
     createdAt: new Date(doc.createdAt).toISOString(),
     updatedAt: new Date(doc.updatedAt).toISOString(),
@@ -107,6 +109,7 @@ export async function createOrder(input: {
   waiterId: string;
   items: OrderLineItemRecord[];
   subtotal: number;
+  vatBps: number;
   notes: string | null;
 }): Promise<OrderRecord> {
   return withDb(async () => {
@@ -121,6 +124,7 @@ export async function createOrder(input: {
         quantity: line.quantity,
       })),
       subtotal: input.subtotal,
+      vatBps: input.vatBps,
       notes: input.notes,
     });
 

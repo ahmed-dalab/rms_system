@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { ClipboardList, LayoutGrid } from "lucide-react";
+import { ClipboardList, Plus } from "lucide-react";
 
 export type WaiterNavItem = {
   href: string;
@@ -8,6 +8,6 @@ export type WaiterNavItem = {
 };
 
 export const WAITER_NAV_ITEMS: WaiterNavItem[] = [
-  { href: "/waiter/pos", label: "POS", icon: LayoutGrid },
+  { href: "/waiter/pos", label: "New order", icon: Plus },
   { href: "/waiter/orders", label: "Orders", icon: ClipboardList },
 ];

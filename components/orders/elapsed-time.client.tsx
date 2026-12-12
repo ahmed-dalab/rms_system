@@ -3,6 +3,10 @@
 import { Clock } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
+import {
+  elapsedMinutesSince,
+  formatElapsedMinutes,
+} from "@/lib/format/elapsed";
 import { cn } from "@/lib/utils";
 
 const TICK_MS = 30_000;
@@ -28,18 +32,6 @@ function subscribe(listener: () => void) {
   };
 }
 
-function formatElapsed(minutes: number): string {
-  if (minutes < 1) {
-    return "Just now";
-  }
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest ? `${hours}h ${rest}m` : `${hours}h`;
-}
-
 type ElapsedTimeProps = {
   since: string;
   warnAfterMinutes?: number;
@@ -58,26 +50,35 @@ export function ElapsedTime({
   );
 
   if (current === null) {
-    return <span className={cn("h-4 w-12", className)} aria-hidden />;
+    return <span className={cn("inline-block h-4 w-14", className)} aria-hidden />;
   }
 
-  const minutes = Math.max(
-    0,
-    Math.floor((current - new Date(since).getTime()) / 60_000),
-  );
+  const minutes = elapsedMinutesSince(since, current);
   const late = warnAfterMinutes !== undefined && minutes >= warnAfterMinutes;
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 text-xs font-medium tabular-nums",
-        late ? "text-destructive" : "text-muted-foreground",
+        "inline-flex items-center gap-1 text-sm font-medium tabular-nums",
+        late ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground",
         className,
       )}
       title={new Date(since).toLocaleString()}
     >
-      <Clock className="size-3" />
-      {formatElapsed(minutes)}
+      <Clock className="size-3.5 shrink-0" aria-hidden />
+      {formatElapsedMinutes(minutes)}
     </span>
   );
+}
+
+export function useElapsedMinutes(since: string): number | null {
+  const current = useSyncExternalStore(
+    subscribe,
+    () => now,
+    () => null,
+  );
+  if (current === null) {
+    return null;
+  }
+  return elapsedMinutesSince(since, current);
 }

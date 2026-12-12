@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
 import { BalanceSheetTable } from "@/components/admin/reports/balance-sheet-table";
+import { PrintReportButton } from "@/components/admin/reports/print-report-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/server/auth/guards";
 import { getBalanceSheet } from "@/server/db/repositories/balance-sheet.repository";
@@ -31,13 +32,18 @@ export async function BalanceSheetContent({
   return (
     <AdminPageShell
       title="Balance sheet"
-      description="Assets, liabilities, and equity from posted journal entries (double-entry)."
+      description={`Account balances as of ${asOfLabel}`}
+      actions={
+        <>
+          <Suspense fallback={<Skeleton className="h-9 w-40" />}>
+            <BalanceSheetAsOfPicker current={asOfLabel} />
+          </Suspense>
+          <PrintReportButton />
+        </>
+      }
     >
-      <Suspense fallback={<Skeleton className="h-9 w-40" />}>
-        <BalanceSheetAsOfPicker current={asOfLabel} />
-      </Suspense>
       {report.backfilledOrders > 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="app-print-hide text-sm text-muted-foreground">
           Synced {report.backfilledOrders} completed order
           {report.backfilledOrders === 1 ? "" : "s"} into the ledger for this
           view.

@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import { Suspense } from "react";
 
 import { AdminPageShell } from "@/components/admin/admin-page-shell";
+import { PrintReportButton } from "@/components/admin/reports/print-report-button";
 import { ReportsDashboard } from "@/components/admin/reports/reports-dashboard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/server/auth/guards";
@@ -26,16 +27,26 @@ export async function ReportsContent({ rangeParam }: ReportsContentProps) {
   const parsed = reportRangeSchema.safeParse(rangeParam ?? "7d");
   const range: ReportRange = parsed.success ? parsed.data : "7d";
   const summary = await getReportSummary(range);
+  const start = summary.dailyRevenue.at(0)?.date;
+  const end = summary.dailyRevenue.at(-1)?.date;
+  const period = range === "all" ? "All time" : start === end ? start : `${start} – ${end}`;
 
   return (
     <AdminPageShell
       title="Sales overview"
-      description="Sales and order analytics for the selected period."
+      description={period}
+      actions={
+        <>
+          <Suspense fallback={<Skeleton className="h-9 w-48" />}>
+            <ReportRangePicker current={range} />
+          </Suspense>
+          <PrintReportButton />
+        </>
+      }
     >
-      <Suspense fallback={<Skeleton className="h-9 w-48" />}>
-        <ReportRangePicker current={range} />
-      </Suspense>
-      <ReportsDashboard summary={summary} />
+      <div className="print-report">
+        <ReportsDashboard summary={summary} />
+      </div>
     </AdminPageShell>
   );
 }

@@ -1,5 +1,7 @@
-import dynamic from "next/dynamic";
+import { Banknote, Clock3, ReceiptText, ShoppingBag } from "lucide-react";
 
+import { StatusBreakdownChart } from "@/components/admin/dashboard/status-breakdown-chart.client";
+import { RevenueChart } from "@/components/admin/reports/revenue-chart.client";
 import {
   DataTable,
   DataTableBody,
@@ -10,82 +12,50 @@ import {
 } from "@/components/layout/data-table";
 import { EmptyState } from "@/components/layout/empty-state";
 import { KpiStat } from "@/components/layout/kpi-stat";
-import { OrderStatusBadge } from "@/components/orders/order-status-badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatMoney } from "@/lib/format/currency";
 import type { ReportSummary } from "@/types/report";
-import type { OrderStatus } from "@/types/order";
-
-const RevenueChart = dynamic(
-  () =>
-    import("@/components/admin/reports/revenue-chart.client").then(
-      (mod) => mod.RevenueChart,
-    ),
-  { loading: () => <Skeleton className="h-40 w-full" /> },
-);
 
 export function ReportsDashboard({ summary }: { summary: ReportSummary }) {
   return (
-    <div className="space-y-6">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="@container space-y-6">
+      <div className="grid grid-cols-2 gap-3 @min-[54rem]:grid-cols-4 print:grid-cols-4">
         <KpiStat
+          tone="revenue"
+          icon={Banknote}
           label="Revenue"
           value={formatMoney(summary.paidRevenue)}
           hint={`${summary.paidOrders} completed orders`}
         />
         <KpiStat
-          label="Avg. ticket"
-          value={formatMoney(summary.averagePaidTicket)}
-          hint="Completed orders only"
-        />
-        <KpiStat
+          tone="orders"
+          icon={ShoppingBag}
           label="Total orders"
           value={String(summary.totalOrders)}
           hint={`${summary.cancelledOrders} cancelled`}
         />
         <KpiStat
+          tone="average"
+          icon={ReceiptText}
+          label="Avg. order"
+          value={summary.paidOrders ? formatMoney(summary.averagePaidTicket) : "—"}
+          hint="Completed orders only"
+        />
+        <KpiStat
+          tone="open"
+          icon={Clock3}
           label="Active now"
           value={String(summary.activeOrders)}
-          hint="Pending orders"
+          hint="All open orders"
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Revenue trend
-          </h2>
-          <div className="rounded-md border border-border bg-card p-4">
-            <RevenueChart data={summary.dailyRevenue} />
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <h2 className="text-sm font-semibold text-foreground">
-            Orders by status
-          </h2>
-          {summary.statusBreakdown.length === 0 ? (
-            <EmptyState title="No orders in this period" />
-          ) : (
-            <ul className="divide-y divide-border rounded-md border border-border bg-card">
-              {summary.statusBreakdown.map((row) => (
-                <li
-                  key={row.status}
-                  className="flex items-center justify-between px-4 py-2.5"
-                >
-                  <OrderStatusBadge status={row.status as OrderStatus} />
-                  <span className="text-sm font-medium tabular-nums">
-                    {row.count}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      <div className="grid gap-4 @min-[48rem]:grid-cols-[minmax(0,1.8fr)_minmax(18rem,1fr)] print:grid-cols-2">
+        <RevenueChart key={summary.range} data={summary.dailyRevenue} />
+        <StatusBreakdownChart rows={summary.statusBreakdown} />
       </div>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold text-foreground">
+        <h2 className="surface-title">
           Top menu items
         </h2>
         {summary.topItems.length === 0 ? (
@@ -104,7 +74,7 @@ export function ReportsDashboard({ summary }: { summary: ReportSummary }) {
                     {item.name}
                   </DataTableCell>
                   <DataTableCell align="right">{item.quantitySold}</DataTableCell>
-                  <DataTableCell align="right" className="font-medium">
+                  <DataTableCell align="right" className="print-money font-medium">
                     {formatMoney(item.revenue)}
                   </DataTableCell>
                 </DataTableRow>

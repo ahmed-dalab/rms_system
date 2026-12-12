@@ -1,16 +1,13 @@
-/** Standard VAT rate applied to order totals (5%). */
-export const VAT_RATE = 0.05;
+/** Orders created before configurable VAT always used 5%. */
+export const LEGACY_VAT_BPS = 500;
 
-export const VAT_PERCENT_LABEL = "5%";
-
-export function calculateVatAmount(subtotal: number): number {
-  return roundMoney(subtotal * VAT_RATE);
+export function vatLabel(vatBps: number): string {
+  return `${vatBps / 100}%`;
 }
 
-export function calculateTotalWithVat(subtotal: number): number {
-  return roundMoney(subtotal + calculateVatAmount(subtotal));
-}
-
-function roundMoney(amount: number): number {
-  return Math.round(amount * 100) / 100;
+/** One basis point is 0.01 percentage points. Reject, rather than round, extra precision. */
+export function parseVatPercent(value: string): number | null {
+  if (!/^(?:\d+|\d*\.\d{1,2})$/.test(value)) return null;
+  const bps = Math.round(Number(value) * 100);
+  return bps <= 10_000 ? bps : null;
 }

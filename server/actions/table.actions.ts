@@ -12,6 +12,13 @@ import { tableFormSchema, tableIdSchema } from "@/validations/table.schema";
 
 const ADMIN_TABLES_PATH = "/admin/tables";
 
+function revalidateTablePaths() {
+  revalidatePath(ADMIN_TABLES_PATH);
+  revalidatePath("/admin/settings");
+  revalidatePath("/waiter/pos");
+  revalidatePath("/admin/pos");
+}
+
 async function assertAdmin() {
   const user = await authenticated();
   if (user.role !== "admin") {
@@ -57,9 +64,7 @@ export async function createTableAction(
       isActive: parsed.data.isActive,
     });
 
-    revalidatePath(ADMIN_TABLES_PATH);
-    revalidatePath("/waiter/pos");
-    revalidatePath("/admin/pos");
+    revalidateTablePaths();
     return { ok: true, message: "Table created" };
   } catch {
     return { ok: false, message: "Failed to create table (label may exist)" };
@@ -101,9 +106,7 @@ export async function updateTableAction(
       return { ok: false, message: "Table not found" };
     }
 
-    revalidatePath(ADMIN_TABLES_PATH);
-    revalidatePath("/waiter/pos");
-    revalidatePath("/admin/pos");
+    revalidateTablePaths();
     return { ok: true, message: "Table updated" };
   } catch {
     return { ok: false, message: "Failed to update table" };
@@ -127,9 +130,7 @@ export async function deleteTableAction(
       return { ok: false, message: "Table not found" };
     }
 
-    revalidatePath(ADMIN_TABLES_PATH);
-    revalidatePath("/waiter/pos");
-    revalidatePath("/admin/pos");
+    revalidateTablePaths();
     return { ok: true, message: "Table deleted" };
   } catch {
     return { ok: false, message: "Failed to delete table" };

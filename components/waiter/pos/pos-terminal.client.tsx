@@ -1,67 +1,84 @@
 "use client";
 
-import {
-  Loader2,
-  Minus,
-  Plus,
-  ReceiptText,
-  RotateCcw,
-  Search,
-  Send,
-  Users,
-  UtensilsCrossed,
-  X,
-} from "lucide-react";
+import { ChevronDown, ChevronRight, ShoppingBag, Tag, Users, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useMemo, useState } from "react";
+import {
+  useActionState,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { EmptyState } from "@/components/layout/empty-state";
-import { SuccessBanner } from "@/components/ui/success-banner";
+import { CartPanel, type PendingUndoLine } from "@/components/pos/cart-panel";
+import { CategoryBar } from "@/components/pos/category-bar";
+import { MenuGrid } from "@/components/pos/menu-grid";
+import { TableSelector } from "@/components/pos/table-selector";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { OrderTotalsSummary } from "@/components/orders/order-totals-summary";
-import { calculateTotalWithVat } from "@/lib/constants/tax";
-import { formatMoney } from "@/lib/format/currency";
+import { Modal } from "@/components/ui/modal";
+import { Toast } from "@/components/ui/toast";
+import { useLgViewport } from "@/lib/hooks/use-lg-viewport";
+import {
+  formatMoneyFromCents,
+  priceToCents,
+  subtotalCentsFromLines,
+  totalCentsWithVat,
+} from "@/lib/format-money";
 import { cn } from "@/lib/utils";
 import {
   createOrderAction,
   type OrderActionState,
 } from "@/server/actions/order.actions";
 import type { MenuItemRecord } from "@/types/menu-item";
+import type { RestaurantSettings } from "@/types/settings";
 import type { TableRecord } from "@/types/table";
 
 const initialState: OrderActionState = { ok: false, message: "" };
+const UNDO_MS = 4000;
+const POS_FORM_ID = "pos-order-form";
 
 type PosTerminalProps = {
+  settings: RestaurantSettings;
   tables: TableRecord[];
   menuItems: MenuItemRecord[];
   busyTableIds: string[];
-  /** Base path for order detail links after take order */
-  orderDetailBasePath?: string;
+  portal: "waiter" | "admin";
 };
 
 export function PosTerminal({
+  settings: { vatBps, defaultWaiterTableId },
   tables,
   menuItems,
   busyTableIds,
-  orderDetailBasePath = "/waiter/orders",
+  portal,
 }: PosTerminalProps) {
-  const [state, formAction, pending] = useActionState(
-    createOrderAction,
-    initialState,
-  );
+  const waiter = portal === "waiter";
+  const isLg = useLgViewport();
   const busy = useMemo(() => new Set(busyTableIds), [busyTableIds]);
-  const [tableId, setTableId] = useState<string | null>(
-    () => tables[0]?.id ?? null,
-  );
+  const defaultTable = waiter
+    ? tables.find((t) => t.id === defaultWaiterTableId) ?? tables[0]
+    : tables[0];
+  const [tableId, setTableId] = useState<string | null>(defaultTable?.id ?? null);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [notes, setNotes] = useState("");
+  const [pendingUndo, setPendingUndo] = useState<
+    Record<string, PendingUndoLine>
+  >({});
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [search, setSearch] = useState("");
-  const [lastOrderId, setLastOrderId] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ id: string; table: string } | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [cartSheetOpen, setCartSheetOpen] = useState(false);
+  const [tablePickerOpen, setTablePickerOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
 
-  const selectedTable = tables.find((t) => t.id === tableId);
+  const undoTimers = useRef(new Map<string, number>());
+
+  const selectedTable = tables.find((t) => t.id === tableId) ??
+    (waiter && !Object.keys(cart).length ? defaultTable : undefined);
+  const tableSelected = Boolean(selectedTable);
 
   const categories = useMemo(() => {
     const set = new Set(menuItems.map((m) => m.categoryName));
@@ -98,30 +115,144 @@ export function PosTerminal({
     [cartLines],
   );
 
-  const subtotal = cartLines.reduce(
-    (sum, line) => sum + line.item.price * line.qty,
-    0,
+  const subtotalCents = subtotalCentsFromLines(
+    cartLines.map((line) => ({
+      unitPriceCents: priceToCents(line.item.price),
+      qty: line.qty,
+    })),
   );
-  const totalWithVat = calculateTotalWithVat(subtotal);
+  const totalCents = totalCentsWithVat(subtotalCents, vatBps);
   const itemCount = cartLines.reduce((sum, line) => sum + line.qty, 0);
 
-  if (state.ok && state.orderId && state.orderId !== lastOrderId) {
-    setLastOrderId(state.orderId);
-    setCart({});
-  }
+  const clearUndoTimer = useCallback((menuItemId: string) => {
+    const timer = undoTimers.current.get(menuItemId);
+    if (timer) {
+      window.clearTimeout(timer);
+      undoTimers.current.delete(menuItemId);
+    }
+  }, []);
+
+  const scheduleUndoExpiry = useCallback(
+    (menuItemId: string) => {
+      clearUndoTimer(menuItemId);
+      const timer = window.setTimeout(() => {
+        setPendingUndo((prev) => {
+          if (!prev[menuItemId]) {
+            return prev;
+          }
+          const next = { ...prev };
+          delete next[menuItemId];
+          return next;
+        });
+        undoTimers.current.delete(menuItemId);
+      }, UNDO_MS);
+      undoTimers.current.set(menuItemId, timer);
+    },
+    [clearUndoTimer],
+  );
+
+  useEffect(() => {
+    const timers = undoTimers.current;
+    return () => {
+      for (const timer of timers.values()) {
+        window.clearTimeout(timer);
+      }
+      timers.clear();
+    };
+  }, []);
+
+  const [sendError, setSendError] = useState("");
+  const [, formAction, pending] = useActionState(
+    async (previous: OrderActionState, data: FormData) => {
+      setSendError("");
+      const result = await createOrderAction(previous, data);
+      if (result.ok && result.orderId) {
+        handleClearCart();
+        setCartSheetOpen(false);
+        if (waiter && selectedTable) {
+          setSent({ id: result.orderId, table: selectedTable.label });
+          setSearch("");
+          setActiveCategory("all");
+        } else {
+          setToastMessage("Order sent");
+        }
+      } else if (!result.ok) setSendError(result.message);
+      return result;
+    },
+    initialState,
+  );
 
   function adjustQty(menuItemId: string, delta: number) {
-    setCart((prev) => {
-      const next = { ...prev };
-      const value = Math.max(0, Math.min(99, (next[menuItemId] ?? 0) + delta));
-      if (value === 0) {
-        delete next[menuItemId];
-      } else {
-        next[menuItemId] = value;
+    if (pending) return;
+    const qty = cart[menuItemId] ?? 0;
+    const value = Math.max(0, Math.min(99, qty + delta));
+    if (value === qty) return;
+    if (sent) setSent(null);
+    if (selectedTable && selectedTable.id !== tableId) setTableId(selectedTable.id);
+    setSendError("");
+    const next = { ...cart };
+    if (value === 0) {
+      delete next[menuItemId];
+      const item = menuItems.find((m) => m.id === menuItemId);
+      if (item) {
+        setPendingUndo((prev) => ({ ...prev, [menuItemId]: { item, qty } }));
+        scheduleUndoExpiry(menuItemId);
       }
+    } else {
+      next[menuItemId] = value;
+      if (pendingUndo[menuItemId]) clearUndo(menuItemId);
+    }
+    setCart(next);
+  }
+
+  function clearUndo(menuItemId: string) {
+    clearUndoTimer(menuItemId);
+    setPendingUndo((prev) => {
+      const next = { ...prev };
+      delete next[menuItemId];
       return next;
     });
   }
+
+  function handleUndoRemove(menuItemId: string) {
+    const entry = pendingUndo[menuItemId];
+    if (!entry || pending) return;
+    clearUndo(menuItemId);
+    setCart((prev) => ({ ...prev, [menuItemId]: entry.qty }));
+  }
+
+  function handleClearCart() {
+    setCart({});
+    setSendError("");
+    setNotes("");
+    setClearOpen(false);
+    setPendingUndo({});
+    for (const timer of undoTimers.current.values()) {
+      window.clearTimeout(timer);
+    }
+    undoTimers.current.clear();
+  }
+
+  const cartPanelProps = {
+    vatBps,
+    selectedTable,
+    useTableLabel: waiter,
+    tableSelected,
+    isTableBusy: !waiter && !!selectedTable && busy.has(selectedTable.id),
+    cartLines,
+    pendingUndo,
+    itemCount,
+    pending,
+    canSend: !pending && itemCount > 0 && tableSelected,
+    errorMessage: sendError,
+    onChangeTable: () => setTablePickerOpen(true),
+    onClearCart: () => setClearOpen(true),
+    onDecrement: (id: string) => adjustQty(id, -1),
+    onIncrement: (id: string) => adjustQty(id, 1),
+    onUndoRemove: handleUndoRemove,
+    notes,
+    onNotesChange: setNotes,
+  };
 
   if (tables.length === 0) {
     return (
@@ -147,279 +278,145 @@ export function PosTerminal({
     );
   }
 
-  const canSend = !pending && itemCount > 0 && Boolean(tableId);
+  const showMobileBar =
+    !isLg && (itemCount > 0 || notes.length > 0 || Object.keys(pendingUndo).length > 0);
 
   return (
-    <form
-      action={formAction}
-      className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"
-    >
-      <input type="hidden" name="items" value={JSON.stringify(itemsPayload)} />
-      <input type="hidden" name="tableId" value={tableId ?? ""} />
-
-      <section className="flex min-w-0 flex-col lg:min-h-0">
-        <div className="sticky top-14 z-10 space-y-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur lg:static">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="w-full shrink-0 sm:w-52">
-              <Label htmlFor="pos-table" className="text-xs text-muted-foreground">
-                Table
-              </Label>
-              <select
-                id="pos-table"
-                value={tableId ?? ""}
-                onChange={(e) => setTableId(e.target.value)}
-                className="mt-1 flex h-10 w-full cursor-pointer rounded-md border border-input bg-card px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {tables.map((table) => {
-                  const isBusy = busy.has(table.id);
-                  return (
-                    <option key={table.id} value={table.id}>
-                      Table {table.label} · {table.capacity} seats
-                      {isBusy ? " · open order" : ""}
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-            <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search menu…"
-                className="h-10 bg-card pl-9 pr-9"
-              />
-              {search ? (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
-                  aria-label="Clear search"
-                >
-                  <X className="size-4" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setActiveCategory(cat)}
-                className={cn(
-                  "h-8 shrink-0 cursor-pointer rounded-full border px-3.5 text-xs font-medium capitalize transition-colors",
-                  activeCategory === cat
-                    ? "border-secondary bg-secondary text-secondary-foreground"
-                    : "border-border bg-card text-foreground hover:border-primary/50",
-                )}
-              >
-                {cat === "all" ? "All items" : cat}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="flex-1 p-4 lg:min-h-0 lg:overflow-y-auto">
-          {filteredItems.length === 0 ? (
-            <EmptyState
-              icon={Search}
-              title="No items match"
-              description="Try another search or category."
-            />
-          ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
-              {filteredItems.map((item) => {
-                const qty = cart[item.id] ?? 0;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => adjustQty(item.id, 1)}
-                    className={cn(
-                      "group relative flex cursor-pointer flex-col overflow-hidden rounded-lg border bg-card text-left shadow-sm transition-all hover:-translate-y-px hover:border-primary/60 hover:shadow-md active:translate-y-0",
-                      qty > 0 ? "border-primary ring-1 ring-primary" : "border-border",
-                    )}
-                  >
-                    <div className="relative aspect-[4/3] w-full bg-muted">
-                      {item.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={item.imageUrl}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      ) : (
-                        <div className="flex size-full items-center justify-center text-muted-foreground/40">
-                          <UtensilsCrossed className="size-8" />
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-1 flex-col p-2.5">
-                      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        {item.categoryName}
-                      </span>
-                      <span className="mt-0.5 line-clamp-2 pr-6 text-sm font-semibold leading-snug">
-                        {item.name}
-                      </span>
-                      <span className="mt-auto flex w-full items-center justify-between pt-2">
-                        <span className="text-sm font-bold text-primary tabular-nums">
-                          {formatMoney(item.price)}
-                        </span>
-                        <span className="flex size-6 items-center justify-center rounded-full bg-accent text-accent-foreground opacity-0 transition-opacity group-hover:opacity-100">
-                          <Plus className="size-3.5" />
-                        </span>
-                      </span>
-                    </div>
-                    {qty > 0 ? (
-                      <span className="absolute right-2 top-2 flex min-w-6 items-center justify-center rounded-full bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground tabular-nums">
-                        {qty}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      </section>
-
-      <aside
-        id="pos-ticket"
-        className="flex shrink-0 scroll-mt-14 flex-col border-t border-border bg-card lg:min-h-0 lg:border-l lg:border-t-0"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-          <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              Ticket
-            </p>
-            <p className="mt-0.5 truncate text-lg font-semibold">
-              {selectedTable ? `Table ${selectedTable.label}` : "Select a table"}
-            </p>
-            {selectedTable ? (
-              <p className="text-xs text-muted-foreground">
-                {selectedTable.capacity} seats
-                {busy.has(selectedTable.id) ? " · has an open order" : ""}
-              </p>
-            ) : null}
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 shrink-0 text-muted-foreground"
-            onClick={() => setCart({})}
-            disabled={itemCount === 0}
-          >
-            <RotateCcw />
-            Clear
-          </Button>
-        </div>
-
-        <ul className="divide-y divide-border lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
-          {cartLines.length === 0 ? (
-            <li className="flex flex-col items-center gap-2 px-4 py-10 text-center text-sm text-muted-foreground">
-              <ReceiptText className="size-6 text-muted-foreground/60" />
-              Tap menu items to build the ticket.
-            </li>
-          ) : (
-            cartLines.map(({ item, qty }) => (
-              <li key={item.id} className="flex items-center gap-3 px-4 py-2.5">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{item.name}</p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {formatMoney(item.price)} each
-                  </p>
-                </div>
-                <div className="flex items-center rounded-md border border-border">
-                  <button
-                    type="button"
-                    className="flex size-8 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
-                    onClick={() => adjustQty(item.id, -1)}
-                    aria-label={`Remove one ${item.name}`}
-                  >
-                    <Minus className="size-3.5" />
-                  </button>
-                  <span className="w-6 text-center text-sm font-semibold tabular-nums">
-                    {qty}
-                  </span>
-                  <button
-                    type="button"
-                    className="flex size-8 cursor-pointer items-center justify-center text-muted-foreground hover:text-foreground"
-                    onClick={() => adjustQty(item.id, 1)}
-                    aria-label={`Add one ${item.name}`}
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
-                </div>
-                <span className="w-16 text-right text-sm font-semibold tabular-nums">
-                  {formatMoney(item.price * qty)}
-                </span>
-              </li>
-            ))
-          )}
-        </ul>
-
-        <div className="space-y-3 border-t border-border bg-muted/30 p-4">
-          <Textarea
-            name="notes"
-            placeholder="Order notes (allergies, no onions…)"
-            rows={2}
-            className="min-h-[3.5rem] resize-none bg-card text-sm"
-          />
-          <div className="space-y-2 text-sm">
-            <div className="flex justify-between text-muted-foreground">
-              <span>Items</span>
-              <span className="tabular-nums">{itemCount}</span>
-            </div>
-            <OrderTotalsSummary subtotal={subtotal} emphasis="pos" />
-          </div>
-          <Button type="submit" size="lg" className="w-full" disabled={!canSend}>
-            {pending ? <Loader2 className="animate-spin" /> : <Send />}
-            Take order
-          </Button>
-
-          {state.message && !state.ok ? (
-            <p className="text-center text-xs text-destructive">
-              {state.message}
-            </p>
-          ) : null}
-          {state.ok && lastOrderId ? (
-            <SuccessBanner className="justify-between">
-              <span>Order taken</span>
-              <Link
-                href={`${orderDetailBasePath}/${lastOrderId}`}
-                className="text-xs font-semibold text-success underline-offset-2 hover:underline"
-              >
-                View order
+    <>
+      <form id={POS_FORM_ID} action={formAction}>
+        <input type="hidden" name="vatBps" value={vatBps} />
+        <input type="hidden" name="items" value={JSON.stringify(itemsPayload)} />
+        <input type="hidden" name="tableId" value={selectedTable?.id ?? ""} />
+        <input type="hidden" name="notes" value={notes} />
+      </form>
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {sent && (
+            <div role="status" className="flex shrink-0 items-center justify-between gap-2 bg-success-muted px-4 text-sm text-success-muted-foreground">
+              <span className="truncate">Order sent · {sent.table}</span>
+              <Link className="inline-flex min-h-11 shrink-0 items-center gap-1 font-semibold hover:underline"
+                href={`/waiter/orders/${sent.id}`}>
+                View order <ChevronRight className="size-4" />
               </Link>
-            </SuccessBanner>
-          ) : null}
-        </div>
-      </aside>
-
-      {itemCount > 0 ? (
-        <div className="sticky bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-secondary px-4 py-3 text-secondary-foreground lg:hidden">
-          <div className="leading-tight">
-            <p className="text-xs text-secondary-foreground/70">
-              {itemCount} item{itemCount === 1 ? "" : "s"}
-              {selectedTable ? ` · Table ${selectedTable.label}` : ""}
-            </p>
-            <p className="text-lg font-bold tabular-nums">
-              {formatMoney(totalWithVat)}
-            </p>
-            <p className="text-[10px] text-secondary-foreground/70">
-              incl. 5% VAT
-            </p>
+            </div>
+          )}
+          <CategoryBar
+            tableControl={waiter && (
+              <Button
+                variant="outline"
+                disabled={pending}
+                className="h-12 max-w-[50%] shrink-0 gap-2 rounded-xl px-3 text-base"
+                aria-haspopup="dialog"
+                aria-label={selectedTable ? `Change table: ${selectedTable.label}` : "Choose table"}
+                onClick={() => setTablePickerOpen(true)}
+              >
+                <Tag className="text-primary" />
+                <span className="truncate">{selectedTable?.label ?? "Choose table"}</span>
+                <ChevronDown />
+              </Button>
+            )}
+            categories={categories}
+            activeCategory={activeCategory}
+            onCategoryChange={setActiveCategory}
+            search={search}
+            onSearchChange={setSearch}
+          />
+          <div
+            key={`${activeCategory}:${search}`}
+            inert={pending}
+            className={cn(
+              "min-h-0 flex-1 overflow-y-auto overscroll-contain",
+              showMobileBar && !waiter && "pb-24",
+            )}
+          >
+            <MenuGrid
+              items={filteredItems}
+              cart={cart}
+              onAddItem={(id) => adjustQty(id, 1)}
+              onReset={() => { setSearch(""); setActiveCategory("all"); }}
+            />
           </div>
-          <Button asChild size="sm">
-            <a href="#pos-ticket">
-              <ReceiptText />
-              Review ticket
-            </a>
-          </Button>
-        </div>
+        </section>
+
+        {isLg ? (
+          <aside
+            className={cn(
+              "flex w-[360px] shrink-0 flex-col overflow-y-auto border-l border-border bg-card",
+              "sticky top-0 h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)]",
+            )}
+          >
+            <CartPanel {...cartPanelProps} submitFormId={POS_FORM_ID} className="h-full min-h-0" />
+          </aside>
+        ) : null}
+
+        {showMobileBar ? (
+          <div className={cn(
+            "z-20 shrink-0 border-t border-border bg-card px-3 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]",
+            !waiter && "fixed inset-x-0 bottom-0",
+          )}>
+            <button
+              type="button"
+              onClick={() => setCartSheetOpen(true)}
+              className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-xl bg-primary px-4 text-left font-semibold text-primary-foreground tabular-nums hover:bg-[var(--primary-hover)]"
+            >
+              <ShoppingBag className="size-5" aria-hidden />
+              <span className="flex-1 text-sm">
+                {itemCount ? `Review order (${itemCount})` : "View order"}
+              </span>
+              {itemCount > 0 && formatMoneyFromCents(totalCents)}
+              <ChevronRight className="size-5" aria-hidden />
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {!isLg ? (
+        <Modal
+          open={cartSheetOpen}
+          onClose={() => setCartSheetOpen(false)}
+          title="Review order"
+          pending={pending}
+          sheet
+        >
+          <CartPanel
+            {...cartPanelProps}
+            submitFormId={POS_FORM_ID}
+            className="max-h-[calc(95dvh-5rem)] min-h-[45dvh]"
+          />
+        </Modal>
       ) : null}
-    </form>
+
+      <Modal open={clearOpen} onClose={() => setClearOpen(false)}
+        title="Clear this order?" description="This removes all items and notes from the current ticket.">
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="outline" data-autofocus onClick={() => setClearOpen(false)}>Keep items</Button>
+          <Button variant="destructive" onClick={() => { handleClearCart(); setCartSheetOpen(false); }}>Clear order</Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={tablePickerOpen}
+        onClose={() => setTablePickerOpen(false)}
+        title="Select table"
+        description={waiter ? undefined : "Busy tables may already have an open order."}
+      >
+        {tablePickerOpen && (
+          <TableSelector
+            tables={tables}
+            busyTableIds={busy}
+            selectedTableId={selectedTable?.id ?? null}
+            labelsOnly={waiter}
+            onSelect={(id) => {
+              setTableId(id);
+              setSent(null);
+              setSendError("");
+              setTablePickerOpen(false);
+            }}
+          />
+        )}
+      </Modal>
+
+      <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
+    </>
   );
 }

@@ -28,6 +28,7 @@ export type OrderRecord = {
   status: OrderStatus;
   items: OrderLineItemRecord[];
   subtotal: number;
+  vatBps: number;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

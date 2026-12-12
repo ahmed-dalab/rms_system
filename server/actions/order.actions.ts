@@ -4,14 +4,10 @@ import { revalidatePath } from "next/cache";
 
 import { authenticated } from "@/server/auth/authenticated";
 import { isValidOrderStatusTransition } from "@/lib/constants/order-flow";
-import {
-  createOrder,
-  findOrderById,
-} from "@/server/db/repositories/order.repository";
-import { updateOrderStatusRecord } from "@/server/services/order.service";
-import { findMenuItemsByIds } from "@/server/db/repositories/menu-item.repository";
-import { findTableById } from "@/server/db/repositories/table.repository";
-import type { OrderLineItemRecord, OrderStatus } from "@/types/order";
+import { ApiError } from "@/server/api/api-error";
+import { findOrderById } from "@/server/db/repositories/order.repository";
+import { createOrderRecord, updateOrderStatusRecord } from "@/server/services/order.service";
+import type { OrderStatus } from "@/types/order";
 import type { UserRole } from "@/types/roles";
 import {
   createOrderSchema,
@@ -78,42 +74,8 @@ export async function createOrderAction(
       };
     }
 
-    const table = await findTableById(parsed.data.tableId);
-    if (!table || !table.isActive) {
-      return { ok: false, message: "Table is not available" };
-    }
-
-    const menuItemIds = parsed.data.items.map((i) => i.menuItemId);
-    const menuItems = await findMenuItemsByIds(menuItemIds);
-    if (menuItems.length !== new Set(menuItemIds).size) {
-      return { ok: false, message: "One or more menu items are unavailable" };
-    }
-
-    const menuMap = new Map(menuItems.map((m) => [m.id, m]));
-    const lines: OrderLineItemRecord[] = [];
-    let subtotal = 0;
-
-    for (const line of parsed.data.items) {
-      const menuItem = menuMap.get(line.menuItemId);
-      if (!menuItem) {
-        return { ok: false, message: "Invalid menu item in order" };
-      }
-      lines.push({
-        menuItemId: menuItem.id,
-        name: menuItem.name,
-        price: menuItem.price,
-        quantity: line.quantity,
-      });
-      subtotal += menuItem.price * line.quantity;
-    }
-
-    const order = await createOrder({
-      tableId: parsed.data.tableId,
-      waiterId: user.id,
-      items: lines,
-      subtotal,
-      notes: parsed.data.notes?.trim() || null,
-    });
+    const expectedVatBps = Number(formData.get("vatBps") ?? NaN);
+    const order = await createOrderRecord(parsed.data, user.id, expectedVatBps);
 
     revalidateOrderPaths(order.id);
 
@@ -122,7 +84,14 @@ export async function createOrderAction(
       message: "Order taken",
       orderId: order.id,
     };
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 409) {
+        revalidatePath(WAITER_POS_PATH);
+        revalidatePath(ADMIN_POS_PATH);
+      }
+      return { ok: false, message: error.message };
+    }
     return { ok: false, message: "Failed to create order" };
   }
 }

@@ -49,6 +49,14 @@ const orderSchema = new Schema(
       required: true,
       min: 0,
     },
+    vatBps: {
+      type: Number,
+      required: true,
+      immutable: true,
+      min: 0,
+      max: 10_000,
+      validate: Number.isInteger,
+    },
     notes: {
       type: String,
       trim: true,

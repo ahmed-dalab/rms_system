@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogIn } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -58,47 +58,51 @@ export function LoginForm() {
 
   return (
     <AuthPanel
-      title="Sign in"
-      description="Admin and waiter access to your restaurant."
+      title="Welcome back"
+      description="Sign in with your restaurant staff account."
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email address</Label>
           <Input
             id="email"
             type="email"
             autoComplete="email"
-            className="h-9"
+            placeholder="you@restaurant.com"
+            className="h-12 shadow-xs"
+            aria-invalid={!!errors.email}
+            aria-describedby={errors.email && "email-error"}
             {...register("email")}
           />
           {errors.email && (
-            <p className="text-xs text-destructive">{errors.email.message}</p>
+            <p id="email-error" className="text-sm text-destructive">{errors.email.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label htmlFor="password">Password</Label>
           <PasswordInput
             id="password"
             autoComplete="current-password"
+            placeholder="Enter your password"
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password && "password-error"}
             {...register("password")}
           />
           {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
+            <p id="password-error" className="text-sm text-destructive">{errors.password.message}</p>
           )}
         </div>
 
         {formError && (
-          <p className="text-xs text-destructive" role="alert">
+          <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
             {formError}
           </p>
         )}
 
-        <Button type="submit" className="h-9 w-full" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="animate-spin" /> : <LogIn />}
-          Sign in
+        <Button type="submit" className="mt-2 h-12 w-full font-semibold" disabled={isSubmitting}>
+          {isSubmitting ? <>Signing in… <Loader2 className="animate-spin" /></> : <>Sign in <ArrowRight /></>}
         </Button>
-
       </form>
     </AuthPanel>
   );

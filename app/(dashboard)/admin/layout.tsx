@@ -4,7 +4,6 @@ import {
   AdminAppLayout,
   AdminAppLayoutFallback,
 } from "@/components/admin/admin-app-layout";
-import { RoleGateClient } from "@/components/auth/role-gate.client";
 
 export default function AdminSectionLayout({
   children,
@@ -13,9 +12,7 @@ export default function AdminSectionLayout({
 }) {
   return (
     <Suspense fallback={<AdminAppLayoutFallback>{children}</AdminAppLayoutFallback>}>
-      <RoleGateClient role="admin">
-        <AdminAppLayout>{children}</AdminAppLayout>
-      </RoleGateClient>
+      <AdminAppLayout>{children}</AdminAppLayout>
     </Suspense>
   );
 }

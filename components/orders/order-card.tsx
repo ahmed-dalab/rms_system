@@ -1,90 +1,80 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 
-import { ElapsedTime } from "@/components/orders/elapsed-time.client";
-import { OrderAdvanceButton } from "@/components/orders/order-advance-button.client";
+import { ElapsedTime, useElapsedMinutes } from "@/components/orders/elapsed-time.client";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { isOrderClosed } from "@/lib/constants/order-flow";
-import { calculateTotalWithVat } from "@/lib/constants/tax";
-import { formatMoney } from "@/lib/format/currency";
+import {
+  formatMoneyFromCents,
+  priceToCents,
+  totalCentsWithVat,
+} from "@/lib/format-money";
+import { formatOrderTableTitle } from "@/lib/format/order-display";
+import { cn } from "@/lib/utils";
 import type { OrderRecord } from "@/types/order";
 
-const PREVIEW_LINES = 3;
 const LATE_AFTER_MINUTES = 20;
 
 type OrderCardProps = {
   order: OrderRecord;
   detailHref: string;
-  showStatus?: boolean;
 };
 
-export function OrderCard({ order, detailHref, showStatus }: OrderCardProps) {
+export function OrderCard({ order, detailHref }: OrderCardProps) {
   const closed = isOrderClosed(order.status);
-  const extraLines = order.items.length - PREVIEW_LINES;
   const itemCount = order.items.reduce((sum, line) => sum + line.quantity, 0);
+  const totalCents = totalCentsWithVat(priceToCents(order.subtotal), order.vatBps);
+  const elapsedMinutes = useElapsedMinutes(order.createdAt);
+  const isLate =
+    !closed &&
+    elapsedMinutes !== null &&
+    elapsedMinutes >= LATE_AFTER_MINUTES;
 
   return (
-    <article className="flex flex-col rounded-lg border border-border bg-card shadow-sm transition-shadow hover:shadow-md">
-      <Link href={detailHref} className="block px-4 pt-3.5 pb-3">
+    <Link
+      href={detailHref}
+      className={cn(
+        "surface group flex flex-col transition-shadow hover:shadow-md focus-visible:outline-ring active:bg-accent",
+        isLate && "border-l-4 border-l-amber-500",
+      )}
+    >
+      <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-base font-semibold leading-tight">
-              Table {order.tableLabel}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">
-              {order.waiterName} · {itemCount} item{itemCount === 1 ? "" : "s"}
+            <p className="text-xl leading-tight font-semibold tracking-tight wrap-anywhere group-hover:text-primary">
+              {formatOrderTableTitle(order.tableLabel)}
             </p>
           </div>
-          {showStatus ? (
-            <OrderStatusBadge status={order.status} />
-          ) : (
-            <ElapsedTime
-              since={order.createdAt}
-              warnAfterMinutes={closed ? undefined : LATE_AFTER_MINUTES}
-            />
-          )}
+          <OrderStatusBadge status={order.status} />
         </div>
 
-        <ul className="mt-3 space-y-1 text-sm">
-          {order.items.slice(0, PREVIEW_LINES).map((line) => (
-            <li
-              key={`${line.menuItemId}-${line.name}`}
-              className="flex gap-2"
-            >
-              <span className="w-6 shrink-0 font-semibold text-primary tabular-nums">
-                {line.quantity}×
-              </span>
-              <span className="truncate">{line.name}</span>
-            </li>
-          ))}
-          {extraLines > 0 ? (
-            <li className="pl-8 text-xs text-muted-foreground">
-              +{extraLines} more
-            </li>
-          ) : null}
-        </ul>
-
+        <p className="line-clamp-2 text-sm text-muted-foreground">
+          {order.items.map((line) => `${line.quantity} × ${line.name}`).join(" · ")}
+        </p>
         {order.notes ? (
-          <p className="mt-3 line-clamp-2 rounded-md bg-muted px-2.5 py-1.5 text-xs text-accent-foreground">
+          <p className="line-clamp-2 rounded-md bg-accent px-2.5 py-1.5 text-xs text-accent-foreground">
             {order.notes}
           </p>
         ) : null}
-      </Link>
-
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border px-4 py-2.5">
-        <div className="leading-tight">
-          <span className="text-sm font-bold tabular-nums">
-            {formatMoney(calculateTotalWithVat(order.subtotal))}
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          {closed ? (
+            <time dateTime={order.createdAt} className="text-xs text-muted-foreground" suppressHydrationWarning>
+              {new Date(order.createdAt).toLocaleString(undefined, {
+                month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+              })}
+            </time>
+          ) : (
+            <ElapsedTime since={order.createdAt} warnAfterMinutes={LATE_AFTER_MINUTES} />
+          )}
+          <span className="text-xs text-muted-foreground">· {itemCount} {itemCount === 1 ? "item" : "items"}</span>
+          <span className="ml-auto font-semibold tabular-nums">
+            {formatMoneyFromCents(totalCents)}
           </span>
-          <p className="text-[10px] text-muted-foreground">incl. 5% VAT</p>
+          <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
         </div>
-        {closed ? (
-          <span className="text-xs text-muted-foreground">
-            {new Date(order.updatedAt).toLocaleString()}
-          </span>
-        ) : (
-          <OrderAdvanceButton orderId={order.id} status={order.status} />
-        )}
       </div>
-    </article>
+    </Link>
   );
 }

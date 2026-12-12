@@ -1,7 +1,7 @@
-/** POS fills the viewport below the 3.5rem waiter header on large screens */
+/** Keep table, search and review controls on screen while the menu scrolls. */
 export default function PosLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-1 flex-col lg:h-[calc(100svh-3.5rem)] lg:overflow-hidden">
+    <div className="flex h-[calc(100dvh-3.5rem)] flex-col overflow-hidden">
       {children}
     </div>
   );

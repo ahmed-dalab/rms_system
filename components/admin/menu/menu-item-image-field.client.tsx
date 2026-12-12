@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon, Loader2, X } from "lucide-react";
+import { ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ type MenuItemImageFieldProps = {
   /** Resolved URL for preview when editing. */
   defaultPreviewUrl?: string | null;
   disabled?: boolean;
+  onUploadingChange?: (uploading: boolean) => void;
 };
 
 export function MenuItemImageField({
@@ -23,6 +24,7 @@ export function MenuItemImageField({
   defaultStorageKey = null,
   defaultPreviewUrl = null,
   disabled,
+  onUploadingChange,
 }: MenuItemImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [storageKey, setStorageKey] = useState(defaultStorageKey ?? "");
@@ -38,6 +40,7 @@ export function MenuItemImageField({
     }
     setError(null);
     setUploading(true);
+    onUploadingChange?.(true);
 
     const localPreview = URL.createObjectURL(file);
     setPreview(localPreview);
@@ -64,11 +67,12 @@ export function MenuItemImageField({
       setStorageKey(path);
       setPreview(url);
     } catch (err) {
-      setPreview(defaultPreviewUrl ?? defaultStorageKey);
-      setStorageKey(defaultStorageKey ?? "");
+      setPreview(preview);
       setError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
+      if (inputRef.current) inputRef.current.value = "";
       URL.revokeObjectURL(localPreview);
     }
   }
@@ -86,10 +90,10 @@ export function MenuItemImageField({
     <div className="space-y-2">
       <Label htmlFor={`${idPrefix}-image`}>Photo</Label>
       <input type="hidden" name="imageUrl" value={storageKey} readOnly />
-      <div className="flex gap-3">
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-input p-3">
         <div
           className={cn(
-            "relative flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted",
+            "relative flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted sm:size-24",
             preview && "border-solid",
           )}
         >
@@ -97,7 +101,7 @@ export function MenuItemImageField({
             // eslint-disable-next-line @next/next/no-img-element -- signed Supabase URLs
             <img
               src={preview}
-              alt=""
+              alt="Menu photo preview"
               className="size-full object-cover"
             />
           ) : (
@@ -109,35 +113,33 @@ export function MenuItemImageField({
             </div>
           ) : null}
         </div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-32 flex-1 flex-col items-start gap-2">
           <input
             ref={inputRef}
             id={`${idPrefix}-image`}
             type="file"
             accept={ACCEPT}
             disabled={disabled || uploading}
-            className="text-sm file:mr-2 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary-foreground"
+            className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0] ?? null;
               void onFileChange(file);
             }}
           />
-          <p className="text-xs text-muted-foreground">
-            JPEG, PNG, WebP, or GIF · max 5 MB. Stored in Supabase Storage.
-          </p>
-          {preview ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 w-fit text-muted-foreground"
-              onClick={clearImage}
-              disabled={disabled || uploading}
-            >
-              <X />
-              Remove photo
+          <div className="flex flex-wrap items-center gap-1">
+            <Button type="button" variant="outline" size="sm"
+              onClick={() => inputRef.current?.click()} disabled={disabled || uploading}>
+              <Upload />
+              {uploading ? "Uploading…" : preview ? "Replace" : "Add photo"}
             </Button>
-          ) : null}
+            {preview && !uploading && (
+              <Button type="button" variant="ghost" size="sm" aria-label="Remove photo"
+                className="text-destructive" onClick={clearImage} disabled={disabled}>
+                <X /> Remove
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">JPEG, PNG, WebP or GIF · Up to 5 MB</p>
           {error ? (
             <p className="text-xs text-destructive" role="alert">
               {error}
