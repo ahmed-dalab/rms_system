@@ -1,3 +1,4 @@
+import { isValidOrderStatusTransition } from "@/lib/constants/order-flow";
 import { ApiError } from "@/server/api/api-error";
 import { findMenuItemsByIds } from "@/server/db/repositories/menu-item.repository";
 import {
@@ -6,6 +7,7 @@ import {
   updateOrderStatus,
 } from "@/server/db/repositories/order.repository";
 import { findTableById } from "@/server/db/repositories/table.repository";
+import { handleOrderAccountingOnStatusChange } from "@/server/services/order-accounting.service";
 import type { OrderLineItemRecord, OrderRecord, OrderStatus } from "@/types/order";
 import type { CreateOrderInput } from "@/validations/order.schema";
 
@@ -60,9 +62,15 @@ export async function updateOrderStatusRecord(
     throw new ApiError(404, "Order not found");
   }
 
+  if (!isValidOrderStatusTransition(existing.status, status)) {
+    throw new ApiError(400, "Invalid status transition");
+  }
+
   const updated = await updateOrderStatus(id, status);
   if (!updated) {
     throw new ApiError(404, "Order not found");
   }
+
+  await handleOrderAccountingOnStatusChange(existing, updated);
   return updated;
 }

@@ -16,16 +16,17 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between",
+        "flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between",
         className,
       )}
     >
-      <div className="min-w-0 space-y-1">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground md:text-2xl">
+      <div className="min-w-0 space-y-2">
+        <PageHeaderAccent />
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-3xl">
           {title}
         </h1>
         {description ? (
-          <p className="max-w-2xl text-sm text-muted-foreground">
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground md:text-base">
             {description}
           </p>
         ) : null}
@@ -35,6 +36,17 @@ export function PageHeader({
           {actions}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function PageHeaderAccent() {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="h-1 w-8 rounded-full bg-primary" aria-hidden />
+      <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-primary/80">
+        RMS
+      </span>
     </div>
   );
 }

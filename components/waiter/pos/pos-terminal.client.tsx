@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { SuccessBanner } from "@/components/ui/success-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { OrderTotalsSummary } from "@/components/orders/order-totals-summary";
 import { calculateTotalWithVat } from "@/lib/constants/tax";
@@ -37,12 +38,15 @@ type PosTerminalProps = {
   tables: TableRecord[];
   menuItems: MenuItemRecord[];
   busyTableIds: string[];
+  /** Base path for order detail links after take order */
+  orderDetailBasePath?: string;
 };
 
 export function PosTerminal({
   tables,
   menuItems,
   busyTableIds,
+  orderDetailBasePath = "/waiter/orders",
 }: PosTerminalProps) {
   const [state, formAction, pending] = useActionState(
     createOrderAction,
@@ -50,7 +54,7 @@ export function PosTerminal({
   );
   const busy = useMemo(() => new Set(busyTableIds), [busyTableIds]);
   const [tableId, setTableId] = useState<string | null>(
-    () => (tables.find((t) => !busy.has(t.id)) ?? tables[0])?.id ?? null,
+    () => tables[0]?.id ?? null,
   );
   const [cart, setCart] = useState<Record<string, number>>({});
   const [activeCategory, setActiveCategory] = useState<string>("all");
@@ -148,85 +152,54 @@ export function PosTerminal({
   return (
     <form
       action={formAction}
-      className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[13rem_minmax(0,1fr)_22rem]"
+      className="flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"
     >
       <input type="hidden" name="items" value={JSON.stringify(itemsPayload)} />
       <input type="hidden" name="tableId" value={tableId ?? ""} />
 
-      <aside className="flex shrink-0 flex-col border-b border-border bg-card lg:min-h-0 lg:border-b-0 lg:border-r">
-        <div className="flex items-center justify-between px-4 pt-3 pb-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Tables
-          </p>
-          <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
-            <span className="size-2 rounded-full bg-primary" />
-            Open order
-          </span>
-        </div>
-        <div className="flex gap-2 overflow-x-auto px-3 pb-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-2 lg:content-start lg:overflow-y-auto">
-          {tables.map((table) => {
-            const selected = tableId === table.id;
-            const isBusy = busy.has(table.id);
-            return (
-              <button
-                key={table.id}
-                type="button"
-                onClick={() => setTableId(table.id)}
-                aria-pressed={selected}
-                className={cn(
-                  "relative flex min-w-[4.75rem] shrink-0 cursor-pointer flex-col items-center justify-center rounded-lg border px-2 py-2.5 transition-colors",
-                  selected
-                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
-                    : "border-border bg-background hover:border-primary/50 hover:bg-accent/40",
-                )}
-              >
-                <span className="text-sm font-semibold">{table.label}</span>
-                <span
-                  className={cn(
-                    "mt-0.5 flex items-center gap-1 text-[11px]",
-                    selected
-                      ? "text-primary-foreground/80"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  <Users className="size-3" />
-                  {table.capacity}
-                </span>
-                {isBusy ? (
-                  <span
-                    className={cn(
-                      "absolute right-1.5 top-1.5 size-2 rounded-full",
-                      selected ? "bg-primary-foreground" : "bg-primary",
-                    )}
-                    title="Has an open order"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
-        </div>
-      </aside>
-
       <section className="flex min-w-0 flex-col lg:min-h-0">
         <div className="sticky top-14 z-10 space-y-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur lg:static">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search menu…"
-              className="h-10 bg-card pl-9 pr-9"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="w-full shrink-0 sm:w-52">
+              <Label htmlFor="pos-table" className="text-xs text-muted-foreground">
+                Table
+              </Label>
+              <select
+                id="pos-table"
+                value={tableId ?? ""}
+                onChange={(e) => setTableId(e.target.value)}
+                className="mt-1 flex h-10 w-full cursor-pointer rounded-md border border-input bg-card px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
-              </button>
-            ) : null}
+                {tables.map((table) => {
+                  const isBusy = busy.has(table.id);
+                  return (
+                    <option key={table.id} value={table.id}>
+                      Table {table.label} · {table.capacity} seats
+                      {isBusy ? " · open order" : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+            <div className="relative min-w-0 flex-1">
+              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search menu…"
+                className="h-10 bg-card pl-9 pr-9"
+              />
+              {search ? (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="size-4" />
+                </button>
+              ) : null}
+            </div>
           </div>
           <div className="flex gap-1.5 overflow-x-auto pb-0.5">
             {categories.map((cat) => (
@@ -415,7 +388,7 @@ export function PosTerminal({
             <SuccessBanner className="justify-between">
               <span>Order taken</span>
               <Link
-                href={`/waiter/orders/${lastOrderId}`}
+                href={`${orderDetailBasePath}/${lastOrderId}`}
                 className="text-xs font-semibold text-success underline-offset-2 hover:underline"
               >
                 View order

@@ -16,6 +16,7 @@ import {
 } from "@/lib/constants/order-flow";
 import { OrderTotalsSummary } from "@/components/orders/order-totals-summary";
 import { formatMoney } from "@/lib/format/currency";
+import { orderStaffRoleLabel } from "@/lib/format/order-display";
 import {
   cancelOrderAction,
   updateOrderStatusAction,
@@ -132,7 +133,9 @@ export function OrderDetailPanel({
 
           <dl className="grid grid-cols-2 gap-3 border-y border-border py-3 text-sm">
             <div>
-              <dt className="text-xs text-muted-foreground">Waiter</dt>
+              <dt className="text-xs text-muted-foreground">
+                {orderStaffRoleLabel(order.takenByRole)}
+              </dt>
               <dd className="truncate font-medium">{order.waiterName}</dd>
             </div>
             <div>

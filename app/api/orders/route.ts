@@ -5,7 +5,6 @@ import {
 } from "@/server/api/handler";
 import {
   requireApiOrderManager,
-  requireApiWaiter,
 } from "@/server/api/guards";
 import { listOrders } from "@/server/db/repositories/order.repository";
 import { createOrderRecord } from "@/server/services/order.service";
@@ -23,9 +22,9 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   return withApiHandler(async () => {
-    const waiter = await requireApiWaiter();
+    const user = await requireApiOrderManager();
     const body = await parseJson(request, createOrderSchema);
-    const order = await createOrderRecord(body, waiter.id);
+    const order = await createOrderRecord(body, user.id);
     return jsonData(order, { status: 201 });
   });
 }

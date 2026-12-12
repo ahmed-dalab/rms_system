@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 
-import { PosContent, PosSkeleton } from "@/components/waiter/pos/pos-content";
+import { PosPageContent } from "@/components/pos/pos-page-content";
+import { PosSkeleton } from "@/components/pos/pos-skeleton";
 
 export default function WaiterPosPage() {
   return (
     <Suspense fallback={<PosSkeleton />}>
-      <PosContent />
+      <PosPageContent portal="waiter" />
     </Suspense>
   );
 }

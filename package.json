@@ -21,7 +21,7 @@
     "firebase-admin": "^14.5.0",
     "lucide-react": "^1.55.0",
     "mongoose": "^9.11.1",
-    "next": "16.4.0",
+    "next": "^16.5.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.90.0",
@@ -38,6 +38,6 @@
     "eslint-config-next": "16.4.0",
     "tailwindcss": "^4",
     "typescript": "^5",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   }
 }

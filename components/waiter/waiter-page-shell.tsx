@@ -1,5 +1,6 @@
 import { PageShell } from "@/components/layout/page-shell";
 import { APP_MAIN_PADDING_CLASS } from "@/lib/constants/layout";
+import { cn } from "@/lib/utils";
 
 type WaiterPageShellProps = {
   title: string;
@@ -15,13 +16,14 @@ export function WaiterPageShell({
   children,
 }: WaiterPageShellProps) {
   return (
-    <PageShell
-      title={title}
-      description={description}
-      actions={actions}
-      className={APP_MAIN_PADDING_CLASS}
-    >
-      {children}
-    </PageShell>
+    <div className={cn("w-full", APP_MAIN_PADDING_CLASS)}>
+      <PageShell
+        title={title}
+        description={description}
+        actions={actions}
+      >
+        {children}
+      </PageShell>
+    </div>
   );
 }

@@ -22,23 +22,27 @@ export function KpiStat({
   return (
     <div
       className={cn(
-        "rounded-md border border-border bg-card px-4 py-3",
+        "group relative overflow-hidden rounded-2xl border border-border/60 bg-card p-5 shadow-sm transition-shadow hover:shadow-md",
         className,
       )}
     >
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div
+        className="pointer-events-none absolute -right-6 -top-6 size-24 rounded-full bg-primary/5"
+        aria-hidden
+      />
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
+      <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight text-foreground">
         {value}
       </p>
       {hint ? (
-        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+        <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>
       ) : null}
       {href ? (
         <Link
           href={href}
-          className="mt-2 inline-block text-xs font-medium text-primary hover:underline"
+          className="mt-3 inline-flex items-center text-xs font-semibold text-primary hover:underline"
         >
           {hrefLabel}
         </Link>

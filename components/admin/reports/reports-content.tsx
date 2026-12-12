@@ -29,7 +29,7 @@ export async function ReportsContent({ rangeParam }: ReportsContentProps) {
 
   return (
     <AdminPageShell
-      title="Reports"
+      title="Sales overview"
       description="Sales and order analytics for the selected period."
     >
       <Suspense fallback={<Skeleton className="h-9 w-48" />}>

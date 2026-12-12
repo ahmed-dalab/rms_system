@@ -59,6 +59,7 @@ export async function createTableAction(
 
     revalidatePath(ADMIN_TABLES_PATH);
     revalidatePath("/waiter/pos");
+    revalidatePath("/admin/pos");
     return { ok: true, message: "Table created" };
   } catch {
     return { ok: false, message: "Failed to create table (label may exist)" };
@@ -102,6 +103,7 @@ export async function updateTableAction(
 
     revalidatePath(ADMIN_TABLES_PATH);
     revalidatePath("/waiter/pos");
+    revalidatePath("/admin/pos");
     return { ok: true, message: "Table updated" };
   } catch {
     return { ok: false, message: "Failed to update table" };
@@ -127,6 +129,7 @@ export async function deleteTableAction(
 
     revalidatePath(ADMIN_TABLES_PATH);
     revalidatePath("/waiter/pos");
+    revalidatePath("/admin/pos");
     return { ok: true, message: "Table deleted" };
   } catch {
     return { ok: false, message: "Failed to delete table" };

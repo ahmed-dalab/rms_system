@@ -2,6 +2,7 @@ import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
 
 import { WaiterPageShell } from "@/components/waiter/waiter-page-shell";
+import { formatOrderTableTitle } from "@/lib/format/order-display";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireRole } from "@/server/auth/guards";
 import { findOrderById } from "@/server/db/repositories/order.repository";
@@ -29,7 +30,7 @@ export async function OrderDetailContent({ orderId }: OrderDetailContentProps) {
 
   return (
     <WaiterPageShell
-      title={`Table ${order.tableLabel}`}
+      title={formatOrderTableTitle(order.tableLabel)}
       description={`Order placed ${new Date(order.createdAt).toLocaleString()}`}
     >
       <OrderDetailPanel

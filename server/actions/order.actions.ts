@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 
 import { authenticated } from "@/server/auth/authenticated";
+import { isValidOrderStatusTransition } from "@/lib/constants/order-flow";
 import {
   createOrder,
   findOrderById,
-  updateOrderStatus,
 } from "@/server/db/repositories/order.repository";
+import { updateOrderStatusRecord } from "@/server/services/order.service";
 import { findMenuItemsByIds } from "@/server/db/repositories/menu-item.repository";
 import { findTableById } from "@/server/db/repositories/table.repository";
 import type { OrderLineItemRecord, OrderStatus } from "@/types/order";
@@ -21,14 +22,7 @@ import {
 const WAITER_ORDERS_PATH = "/waiter/orders";
 const WAITER_POS_PATH = "/waiter/pos";
 const ADMIN_ORDERS_PATH = "/admin/orders";
-
-async function assertWaiter() {
-  const user = await authenticated();
-  if (user.role !== "waiter") {
-    throw new Error("Unauthorized");
-  }
-  return user;
-}
+const ADMIN_POS_PATH = "/admin/pos";
 
 async function assertOrderManager() {
   const user = await authenticated();
@@ -43,11 +37,13 @@ function revalidateOrderPaths(orderId: string) {
   revalidatePath(WAITER_ORDERS_PATH);
   revalidatePath(WAITER_POS_PATH);
   revalidatePath(ADMIN_ORDERS_PATH);
+  revalidatePath(ADMIN_POS_PATH);
   revalidatePath(`/waiter/orders/${orderId}`);
   revalidatePath(`/admin/orders/${orderId}`);
   revalidatePath("/waiter");
   revalidatePath("/admin");
   revalidatePath("/admin/reports");
+  revalidatePath("/admin/reports/balance-sheet");
 }
 
 export type OrderActionState = {
@@ -61,7 +57,7 @@ export async function createOrderAction(
   formData: FormData,
 ): Promise<OrderActionState> {
   try {
-    const user = await assertWaiter();
+    const user = await assertOrderManager();
 
     const itemsRaw = formData.get("items");
     let itemsJson: unknown = [];
@@ -155,7 +151,12 @@ export async function updateOrderStatusAction(
       return { ok: false, message: "Order not found" };
     }
 
-    await updateOrderStatus(parsed.data.id, parsed.data.status as OrderStatus);
+    const nextStatus = parsed.data.status as OrderStatus;
+    if (!isValidOrderStatusTransition(existing.status, nextStatus)) {
+      return { ok: false, message: "Invalid status change" };
+    }
+
+    await updateOrderStatusRecord(parsed.data.id, nextStatus);
 
     revalidateOrderPaths(parsed.data.id);
 

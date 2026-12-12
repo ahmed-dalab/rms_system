@@ -7,6 +7,7 @@ import {
 import { TableModel } from "@/server/db/models/table.model";
 import { UserModel } from "@/server/db/models/user.model";
 import { withDb } from "@/server/db/with-db";
+import { isUserRole, type UserRole } from "@/types/roles";
 import type {
   OrderLineItemRecord,
   OrderRecord,
@@ -15,7 +16,12 @@ import type {
 
 type PopulatedOrder = OrderDocument & {
   tableId: { _id: mongoose.Types.ObjectId; label: string } | null;
-  waiterId: { _id: mongoose.Types.ObjectId; displayName?: string; email: string } | null;
+  waiterId: {
+    _id: mongoose.Types.ObjectId;
+    displayName?: string;
+    email: string;
+    role?: UserRole;
+  } | null;
 };
 
 function toOrderRecord(doc: PopulatedOrder): OrderRecord {
@@ -36,7 +42,9 @@ function toOrderRecord(doc: PopulatedOrder): OrderRecord {
     tableId: table?._id.toString() ?? String(doc.tableId),
     tableLabel: table?.label ?? "Unknown",
     waiterId: waiter?._id.toString() ?? String(doc.waiterId),
-    waiterName: waiter?.displayName ?? waiter?.email ?? "Waiter",
+    waiterName: waiter?.displayName ?? waiter?.email ?? "Staff",
+    takenByRole:
+      waiter?.role && isUserRole(waiter.role) ? waiter.role : "waiter",
     status: doc.status as OrderStatus,
     items,
     subtotal: doc.subtotal,
@@ -50,7 +58,7 @@ const populateConfig = [
   { path: "tableId", select: "label", model: TableModel },
   {
     path: "waiterId",
-    select: "displayName email",
+    select: "displayName email role",
     model: UserModel,
   },
 ];

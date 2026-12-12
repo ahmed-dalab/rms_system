@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  /* Warm restaurant palette — orange primary, slate secondary */
-  --background: #fff8f3;
-  --foreground: #0f172a;
+  /* Warm restaurant palette — orange primary, deep sidebar */
+  --background: #faf7f4;
+  --foreground: #0c1222;
 
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #0c1222;
 
   --primary: #ea580c;
   --primary-foreground: #ffffff;
   --primary-hover: #c2410c;
 
-  --secondary: #1e293b;
+  --secondary: #0f172a;
   --secondary-foreground: #f8fafc;
 
-  --muted: #fff1e6;
+  --muted: #f3ebe3;
   --muted-foreground: #64748b;
 
   --accent: #ffedd5;
@@ -33,16 +33,16 @@
   --input: #fdba74;
   --ring: #ea580c;
 
-  --sidebar: #1e293b;
+  --sidebar: #0b1120;
   --sidebar-foreground: #f1f5f9;
   --sidebar-muted: #94a3b8;
-  --sidebar-accent: #334155;
+  --sidebar-accent: #1e293b;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #334155;
+  --sidebar-border: #1e293b;
   --sidebar-ring: #ea580c;
 
-  --radius: 0.625rem;
-  --sidebar-width: 14rem;
+  --radius: 0.75rem;
+  --sidebar-width: 16rem;
 }
 
 @theme inline {
@@ -90,6 +90,21 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+.app-shell-main {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(
+      ellipse 120% 80% at 100% -20%,
+      rgb(234 88 12 / 0.06),
+      transparent 50%
+    ),
+    radial-gradient(
+      ellipse 80% 60% at 0% 100%,
+      rgb(15 23 42 / 0.04),
+      transparent 45%
+    );
 }
 
 .app-modal {

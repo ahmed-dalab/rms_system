@@ -8,8 +8,12 @@ import {
   DashboardTopbarFallback,
 } from "@/components/layout/dashboard-topbar";
 import { SidebarProvider } from "@/components/layout/sidebar-provider";
-import { APP_MAIN_PADDING_CLASS } from "@/lib/constants/layout";
+import {
+  APP_MAIN_PADDING_CLASS,
+  APP_SHELL_MAIN_CLASS,
+} from "@/lib/constants/layout";
 import { requireUser } from "@/server/auth/guards";
+import { cn } from "@/lib/utils";
 
 type AdminAppLayoutProps = {
   children: React.ReactNode;
@@ -24,7 +28,13 @@ export async function AdminAppLayout({ children }: AdminAppLayoutProps) {
         <AdminSidebar />
         <AppMainColumn>
           <DashboardTopbar user={user} portalLabel="Admin" />
-          <main className={`flex-1 overflow-y-auto ${APP_MAIN_PADDING_CLASS}`}>
+          <main
+            className={cn(
+              "flex-1 overflow-y-auto",
+              APP_SHELL_MAIN_CLASS,
+              APP_MAIN_PADDING_CLASS,
+            )}
+          >
             {children}
           </main>
         </AppMainColumn>

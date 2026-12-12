@@ -12,6 +12,7 @@ import { EmptyState } from "@/components/layout/empty-state";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format/currency";
+import { orderStaffRoleLabel } from "@/lib/format/order-display";
 import type { OrderRecord } from "@/types/order";
 
 type OrdersListProps = {
@@ -49,7 +50,7 @@ export function OrdersList({
     <DataTable>
       <DataTableHead>
         <DataTableHeaderCell>Table</DataTableHeaderCell>
-        <DataTableHeaderCell>Waiter</DataTableHeaderCell>
+        <DataTableHeaderCell>Staff</DataTableHeaderCell>
         <DataTableHeaderCell align="right">Total</DataTableHeaderCell>
         <DataTableHeaderCell>Status</DataTableHeaderCell>
         <DataTableHeaderCell>Placed</DataTableHeaderCell>
@@ -62,7 +63,12 @@ export function OrdersList({
               {order.tableLabel}
             </DataTableCell>
             <DataTableCell className="text-muted-foreground">
-              {order.waiterName}
+              <span className="block truncate">
+                {order.waiterName}
+              </span>
+              <span className="text-xs text-muted-foreground/80">
+                {orderStaffRoleLabel(order.takenByRole)}
+              </span>
             </DataTableCell>
             <DataTableCell align="right" className="font-medium">
               {formatMoney(order.subtotal)}
