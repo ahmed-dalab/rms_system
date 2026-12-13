@@ -51,9 +51,19 @@ export function clearAuthCookiesOnResponse(
   response.cookies.set(PORTAL_COOKIE_NAME, "", cleared);
 }
 
-export async function createSessionFromIdToken(
+export type SessionFromTokenResult =
+  | {
+      ok: true;
+      user: SessionUser;
+      sessionCookie: string;
+      redirectTo: string;
+    }
+  | { ok: false; reason: "no_profile" };
+
+/** Verifies the Firebase ID token and loads the staff profile (no cookie writes). */
+export async function buildSessionFromIdToken(
   idToken: string,
-): Promise<SessionUser | null> {
+): Promise<SessionFromTokenResult> {
   const adminAuth = getFirebaseAdminAuth();
   const decoded = await adminAuth.verifyIdToken(idToken);
   const sessionCookie = await adminAuth.createSessionCookie(idToken, {
@@ -62,13 +72,25 @@ export async function createSessionFromIdToken(
 
   const user = await findUserByFirebaseUid(decoded.uid);
   if (!user) {
-    return null;
+    return { ok: false, reason: "no_profile" };
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE_NAME, sessionCookie, sessionCookieOptions());
-  await setPortalPathCookie(getDashboardPathForRole(user.role));
-  return user;
+  return {
+    ok: true,
+    user,
+    sessionCookie,
+    redirectTo: getDashboardPathForRole(user.role),
+  };
+}
+
+/** Sets session + portal cookies on a Route Handler response (required on Vercel). */
+export function applySessionCookiesToResponse(
+  response: import("next/server").NextResponse,
+  sessionCookie: string,
+  redirectTo: string,
+) {
+  response.cookies.set(SESSION_COOKIE_NAME, sessionCookie, sessionCookieOptions());
+  applyPortalPathCookie(response, redirectTo);
 }
 
 export async function destroySession(): Promise<void> {

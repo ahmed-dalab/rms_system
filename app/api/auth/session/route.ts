@@ -4,13 +4,14 @@ import { z } from "zod";
 
 import { DB_UNAVAILABLE_CODE } from "@/lib/errors/codes";
 import { isDatabaseUnavailableError } from "@/lib/errors/database";
-import { getDashboardPathForRole } from "@/lib/auth/portal-path";
 import type { SessionApiResponse } from "@/lib/auth/session-types";
 import {
-  applyPortalPathCookie,
-  createSessionFromIdToken,
+  applySessionCookiesToResponse,
+  buildSessionFromIdToken,
   getSessionState,
 } from "@/server/auth/session";
+
+export const dynamic = "force-dynamic";
 
 const bodySchema = z.object({
   idToken: z.string().min(1),
@@ -81,8 +82,8 @@ export async function POST(request: Request) {
     await connection();
     const json = await request.json();
     const { idToken } = bodySchema.parse(json);
-    const user = await createSessionFromIdToken(idToken);
-    if (!user) {
+    const result = await buildSessionFromIdToken(idToken);
+    if (!result.ok) {
       return NextResponse.json(
         {
           ok: false,
@@ -92,13 +93,12 @@ export async function POST(request: Request) {
         { status: 403 },
       );
     }
-    const redirectTo = getDashboardPathForRole(user.role);
     const response = NextResponse.json({
       ok: true,
-      user,
-      redirectTo,
+      user: result.user,
+      redirectTo: result.redirectTo,
     } satisfies SessionApiResponse);
-    applyPortalPathCookie(response, redirectTo);
+    applySessionCookiesToResponse(response, result.sessionCookie, result.redirectTo);
     return response;
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -121,7 +121,18 @@ export async function POST(request: Request) {
         { status: 503 },
       );
     }
-    console.error("[auth/session]", error);
+    if (error instanceof Error && error.message.includes("Missing Firebase Admin")) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: DB_UNAVAILABLE_CODE,
+          error:
+            "Server sign-in is not configured. Set FIREBASE_ADMIN_* variables on Vercel.",
+        } satisfies SessionApiResponse,
+        { status: 503 },
+      );
+    }
+    console.error("[auth/session] POST", error);
     return NextResponse.json(
       {
         ok: false,

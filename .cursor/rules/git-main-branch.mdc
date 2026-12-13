@@ -1,0 +1,11 @@
+---
+description: Use main branch for all git work in this repo
+alwaysApply: true
+---
+
+# Git — use `main`
+
+- Default branch for development, commits, and pushes is **`main`**.
+- Before starting work: `git checkout main` and `git pull origin main`.
+- Do not create or stay on long-lived topic branches unless the user explicitly asks for a branch or PR from a non-main branch.
+- If changes exist only on another branch, merge into `main` (or cherry-pick) before continuing task work.
