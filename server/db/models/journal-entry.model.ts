@@ -16,7 +16,7 @@ const journalEntrySchema = new Schema(
     description: { type: String, required: true, trim: true },
     sourceType: {
       type: String,
-      enum: ["order", "adjustment", "expense"],
+      enum: ["order", "adjustment", "expense", "inventory"],
       required: true,
     },
     sourceId: {

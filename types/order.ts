@@ -17,10 +17,16 @@ export type OrderLineItemRecord = {
   quantity: number;
 };
 
+export const ORDER_PAYMENT_METHODS = ["cash", "account"] as const;
+export type OrderPaymentMethod = (typeof ORDER_PAYMENT_METHODS)[number];
+
 export type OrderRecord = {
   id: string;
   tableId: string;
   tableLabel: string;
+  customerId: string | null;
+  customerName: string | null;
+  paymentMethod: OrderPaymentMethod | null;
   /** User who created the order (admin or waiter). */
   waiterId: string;
   waiterName: string;
@@ -28,6 +34,7 @@ export type OrderRecord = {
   status: OrderStatus;
   items: OrderLineItemRecord[];
   subtotal: number;
+  vatBps: number;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

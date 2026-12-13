@@ -1,5 +1,5 @@
 import { AdminNav } from "@/components/admin/admin-nav.client";
-import { AppBrand } from "@/components/layout/app-brand";
+import { AppBrandSidebar } from "@/components/layout/app-brand-sidebar";
 import {
   AppSidebarFrame,
   AppSidebarFrameFallback,
@@ -8,13 +8,8 @@ import {
 export function AdminSidebar() {
   return (
     <AppSidebarFrame
-      brand={<AppBrand href="/admin" subtitle="Administration" />}
+      brand={<AppBrandSidebar href="/admin" subtitle="Administration" />}
       nav={<AdminNav />}
-      footer={
-        <p className="text-xs leading-relaxed text-sidebar-muted">
-          Manage menu, floor, and staff from one place.
-        </p>
-      }
     />
   );
 }

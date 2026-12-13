@@ -19,3 +19,10 @@ export const updateWaiterSchema = z.object({
 
 export type CreateWaiterInput = z.infer<typeof createWaiterSchema>;
 export type UpdateWaiterInput = z.infer<typeof updateWaiterSchema>;
+
+/** Waiter edit form (id passed separately to the server action). */
+export const updateWaiterFormSchema = z.object({
+  displayName: z.string().min(2, "Name must be at least 2 characters"),
+  email: z.string().email("Enter a valid email"),
+  password: z.string().optional().or(z.literal("")),
+});

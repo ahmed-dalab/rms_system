@@ -1,18 +1,18 @@
 import { Suspense } from "react";
 
 import { OrdersContent } from "@/components/waiter/orders-content";
-import { Skeleton } from "@/components/ui/skeleton";
+import { OrdersGridSkeleton } from "@/components/orders/orders-grid-skeleton";
 
 type PageProps = {
-  searchParams: Promise<{ filter?: string }>;
+  searchParams: Promise<{ filter?: string; status?: string }>;
 };
 
 export default async function WaiterOrdersPage({ searchParams }: PageProps) {
-  const { filter } = await searchParams;
+  const { filter, status } = await searchParams;
 
   return (
-    <Suspense fallback={<Skeleton className="h-48 w-full" />}>
-      <OrdersContent filterParam={filter} />
+    <Suspense fallback={<OrdersGridSkeleton />}>
+      <OrdersContent filterParam={filter} statusParam={status} />
     </Suspense>
   );
 }

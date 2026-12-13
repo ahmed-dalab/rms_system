@@ -8,6 +8,7 @@ import { OrderModel } from "@/server/db/models/order.model";
 import { withDb } from "@/server/db/with-db";
 import type {
   AccountBalanceRow,
+  AccountLedgerActivity,
   JournalEntryRecord,
   JournalLineRecord,
 } from "@/types/accounting";
@@ -30,10 +31,19 @@ function toJournalEntryRecord(doc: JournalEntryDocument): JournalEntryRecord {
   };
 }
 
+export async function deleteJournalEntryByIdempotencyKey(
+  idempotencyKey: string,
+): Promise<boolean> {
+  return withDb(async () => {
+    const result = await JournalEntryModel.deleteOne({ idempotencyKey });
+    return result.deletedCount > 0;
+  });
+}
+
 export async function insertJournalEntry(input: {
   entryDate: Date;
   description: string;
-  sourceType: "order" | "adjustment" | "expense";
+  sourceType: "order" | "adjustment" | "expense" | "inventory";
   sourceId?: string | null;
   idempotencyKey: string;
   lines: JournalLineRecord[];
@@ -62,6 +72,40 @@ export async function insertJournalEntry(input: {
       }
       throw error;
     }
+  });
+}
+
+export async function listJournalActivityForAccount(
+  accountCode: string,
+  asOf: Date,
+  limit = 80,
+): Promise<AccountLedgerActivity[]> {
+  return withDb(async () => {
+    const docs = await JournalEntryModel.find({
+      entryDate: { $lte: asOf },
+      lines: { $elemMatch: { accountCode } },
+    })
+      .sort({ entryDate: -1, _id: -1 })
+      .limit(limit)
+      .lean<JournalEntryDocument[]>();
+
+    const activities: AccountLedgerActivity[] = [];
+    for (const doc of docs) {
+      const line = doc.lines.find((l) => l.accountCode === accountCode);
+      if (!line) {
+        continue;
+      }
+      activities.push({
+        entryId: doc._id.toString(),
+        entryDate: new Date(doc.entryDate).toISOString(),
+        description: doc.description,
+        sourceType: doc.sourceType as JournalEntryRecord["sourceType"],
+        sourceId: doc.sourceId ? String(doc.sourceId) : null,
+        debit: line.debit,
+        credit: line.credit,
+      });
+    }
+    return activities;
   });
 }
 

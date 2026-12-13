@@ -1,13 +1,12 @@
-import {
-  VAT_PERCENT_LABEL,
-  calculateTotalWithVat,
-  calculateVatAmount,
-} from "@/lib/constants/tax";
-import { formatMoney } from "@/lib/format/currency";
+import { DEFAULT_CURRENCY_CODE, type SupportedCurrencyCode } from "@/lib/constants/currency";
+import { vatLabel } from "@/lib/constants/tax";
+import { formatMoneyFromCents, priceToCents, vatCentsFromSubtotal } from "@/lib/format-money";
 import { cn } from "@/lib/utils";
 
 type OrderTotalsSummaryProps = {
   subtotal: number;
+  vatBps: number;
+  currencyCode?: SupportedCurrencyCode;
   /** Larger total line for POS ticket footer */
   emphasis?: "default" | "pos";
   className?: string;
@@ -15,21 +14,23 @@ type OrderTotalsSummaryProps = {
 
 export function OrderTotalsSummary({
   subtotal,
+  vatBps,
+  currencyCode = DEFAULT_CURRENCY_CODE,
   emphasis = "default",
   className,
 }: OrderTotalsSummaryProps) {
-  const vat = calculateVatAmount(subtotal);
-  const total = calculateTotalWithVat(subtotal);
+  const cents = priceToCents(subtotal);
+  const vat = vatCentsFromSubtotal(cents, vatBps);
 
   return (
     <div className={cn("space-y-1 text-sm", className)}>
       <div className="flex justify-between text-muted-foreground">
         <span>Subtotal</span>
-        <span className="tabular-nums">{formatMoney(subtotal)}</span>
+        <span className="tabular-nums">{formatMoneyFromCents(cents, currencyCode)}</span>
       </div>
       <div className="flex justify-between text-muted-foreground">
-        <span>VAT ({VAT_PERCENT_LABEL})</span>
-        <span className="tabular-nums">{formatMoney(vat)}</span>
+        <span>VAT ({vatLabel(vatBps)})</span>
+        <span className="tabular-nums">{formatMoneyFromCents(vat, currencyCode)}</span>
       </div>
       <div className="flex items-baseline justify-between border-t border-border pt-2">
         <span className="font-medium">Total</span>
@@ -39,7 +40,7 @@ export function OrderTotalsSummary({
             emphasis === "pos" ? "text-2xl" : "text-xl",
           )}
         >
-          {formatMoney(total)}
+          {formatMoneyFromCents(cents + vat, currencyCode)}
         </span>
       </div>
     </div>

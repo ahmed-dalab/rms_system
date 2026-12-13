@@ -1,42 +1,44 @@
-import {
-  calculateTotalWithVat,
-  calculateVatAmount,
-} from "@/lib/constants/tax";
+import { priceToCents, vatCentsFromSubtotal } from "@/lib/format-money";
+import { RECEIVABLE_ACCOUNT_CODE } from "@/lib/accounting/customer-lines";
 import { getAccountDefinition } from "@/lib/accounting/chart-of-accounts";
 import { assertJournalLinesBalanced } from "@/lib/accounting/balances";
 import { findOrderById } from "@/server/db/repositories/order.repository";
 import { insertJournalEntry } from "@/server/db/repositories/journal.repository";
 import type { OrderRecord } from "@/types/order";
 
-function saleJournalLines(subtotal: number) {
-  const cash = getAccountDefinition("1000");
+function saleJournalLines(order: OrderRecord) {
+  const { subtotal, vatBps, paymentMethod } = order;
+  const asset =
+    paymentMethod === "account"
+      ? getAccountDefinition(RECEIVABLE_ACCOUNT_CODE)
+      : getAccountDefinition("1000");
   const revenue = getAccountDefinition("4000");
   const vat = getAccountDefinition("2100");
-  if (!cash || !revenue || !vat) {
+  if (!asset || !revenue || !vat) {
     throw new Error("Chart of accounts is incomplete");
   }
 
-  const vatAmount = calculateVatAmount(subtotal);
-  const total = calculateTotalWithVat(subtotal);
+  const subtotalCents = priceToCents(subtotal);
+  const vatCents = vatCentsFromSubtotal(subtotalCents, vatBps);
 
   const lines = [
     {
-      accountCode: cash.code,
-      accountName: cash.name,
-      debit: total,
+      accountCode: asset.code,
+      accountName: asset.name,
+      debit: (subtotalCents + vatCents) / 100,
       credit: 0,
     },
     {
       accountCode: revenue.code,
       accountName: revenue.name,
       debit: 0,
-      credit: subtotal,
+      credit: subtotalCents / 100,
     },
     {
       accountCode: vat.code,
       accountName: vat.name,
       debit: 0,
-      credit: vatAmount,
+      credit: vatCents / 100,
     },
   ];
 
@@ -50,7 +52,7 @@ export async function postOrderSaleJournal(orderId: string): Promise<void> {
     return;
   }
 
-  const lines = saleJournalLines(order.subtotal);
+  const lines = saleJournalLines(order);
   const entryDate = new Date(order.updatedAt);
 
   await insertJournalEntry({
@@ -70,7 +72,7 @@ export async function postOrderSaleReversalJournal(
     return;
   }
 
-  const lines = saleJournalLines(order.subtotal).map((line) => ({
+  const lines = saleJournalLines(order).map((line) => ({
     ...line,
     debit: line.credit,
     credit: line.debit,

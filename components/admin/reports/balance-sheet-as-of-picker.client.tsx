@@ -12,16 +12,16 @@ export function BalanceSheetAsOfPicker({ current }: BalanceSheetAsOfPickerProps)
   const router = useRouter();
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="space-y-1.5">
-        <Label htmlFor="balance-sheet-as-of" className="text-xs">
+      <div className="flex items-center gap-2">
+        <Label htmlFor="balance-sheet-as-of" className="text-sm text-muted-foreground">
           As of
         </Label>
         <input
           id="balance-sheet-as-of"
+          key={current}
           type="date"
           defaultValue={current}
-          className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-sm"
+          className="h-10 rounded-md border border-input bg-card px-3 text-sm shadow-xs focus-visible:outline-ring"
           onChange={(event) => {
             const value = event.target.value;
             if (!value) {
@@ -31,6 +31,5 @@ export function BalanceSheetAsOfPicker({ current }: BalanceSheetAsOfPickerProps)
           }}
         />
       </div>
-    </div>
   );
 }

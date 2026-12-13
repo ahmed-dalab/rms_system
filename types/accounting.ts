@@ -33,7 +33,7 @@ export type JournalEntryRecord = {
   id: string;
   entryDate: string;
   description: string;
-  sourceType: "order" | "adjustment" | "expense";
+  sourceType: "order" | "adjustment" | "expense" | "inventory";
   sourceId: string | null;
   idempotencyKey: string;
   lines: JournalLineRecord[];
@@ -50,6 +50,33 @@ export type BalanceSheetSection = {
   title: string;
   lines: BalanceSheetLine[];
   total: number;
+};
+
+export const CURRENT_PERIOD_NET_INCOME_CODE = "3999";
+
+export type AccountLedgerActivity = {
+  entryId: string;
+  entryDate: string;
+  description: string;
+  sourceType: JournalEntryRecord["sourceType"];
+  sourceId: string | null;
+  debit: number;
+  credit: number;
+};
+
+export type AccountLedgerDetail = {
+  accountCode: string;
+  accountName: string;
+  accountType: AccountType | "computed";
+  asOf: string;
+  debitTotal: number;
+  creditTotal: number;
+  balance: number;
+  activities: AccountLedgerActivity[];
+  /** Set for computed equity lines (e.g. current-period net income). */
+  note?: string;
+  /** P&amp;L breakdown when `accountType` is computed. */
+  pnlLines?: { accountCode: string; accountName: string; amount: number }[];
 };
 
 export type BalanceSheetReport = {

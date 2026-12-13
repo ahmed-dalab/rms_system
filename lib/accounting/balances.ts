@@ -9,6 +9,7 @@ import type {
   BalanceSheetReport,
   BalanceSheetSection,
 } from "@/types/accounting";
+import { CURRENT_PERIOD_NET_INCOME_CODE } from "@/types/accounting";
 
 /** Signed balance for display (positive = normal balance for account type). */
 export function signedAccountBalance(
@@ -30,7 +31,7 @@ export function signedAccountBalance(
   }
 }
 
-function accountType(lookup: AccountLookup, code: string): AccountType | null {
+export function accountType(lookup: AccountLookup, code: string): AccountType | null {
   const def = resolveAccount(lookup, code);
   if (def) {
     return def.type;
@@ -101,7 +102,7 @@ export function buildBalanceSheetReport(
   const equityLines = [...equityAccounts.lines];
   if (currentPeriodNet !== 0) {
     equityLines.push({
-      accountCode: "3999",
+      accountCode: CURRENT_PERIOD_NET_INCOME_CODE,
       accountName: "Current period net income",
       amount: currentPeriodNet,
     });

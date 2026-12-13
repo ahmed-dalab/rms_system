@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { wrapMongoError } from "@/lib/errors/database";
 import { connectMongo } from "@/lib/mongodb/client";
 
@@ -7,6 +9,7 @@ import { connectMongo } from "@/lib/mongodb/client";
  */
 export async function withDb<T>(operation: () => Promise<T>): Promise<T> {
   try {
+    await connection();
     await connectMongo();
     return await operation();
   } catch (error) {

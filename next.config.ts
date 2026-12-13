@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+        pathname: "/storage/v1/object/**",
+      },
+    ],
+  },
   /* Keep Node-native deps out of the server bundle (Vercel ESM/CJS issues). */
   serverExternalPackages: ["firebase-admin", "mongoose"],
   experimental: {

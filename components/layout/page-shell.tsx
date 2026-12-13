@@ -17,7 +17,7 @@ export function PageShell({
   className,
 }: PageShellProps) {
   return (
-    <div className={cn("w-full space-y-5", className)}>
+    <div className={cn("mx-auto w-full max-w-[96rem] space-y-6", className)}>
       <PageHeader title={title} description={description} actions={actions} />
       {children}
     </div>

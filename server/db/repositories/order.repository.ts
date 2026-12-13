@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
 
+import { LEGACY_VAT_BPS } from "@/lib/constants/tax";
 import {
   OrderModel,
   type OrderDocument,
 } from "@/server/db/models/order.model";
+import { CustomerModel } from "@/server/db/models/customer.model";
 import { TableModel } from "@/server/db/models/table.model";
 import { UserModel } from "@/server/db/models/user.model";
 import { withDb } from "@/server/db/with-db";
@@ -16,6 +18,7 @@ import type {
 
 type PopulatedOrder = OrderDocument & {
   tableId: { _id: mongoose.Types.ObjectId; label: string } | null;
+  customerId: { _id: mongoose.Types.ObjectId; name: string } | null;
   waiterId: {
     _id: mongoose.Types.ObjectId;
     displayName?: string;
@@ -27,6 +30,8 @@ type PopulatedOrder = OrderDocument & {
 function toOrderRecord(doc: PopulatedOrder): OrderRecord {
   const table =
     doc.tableId && typeof doc.tableId === "object" ? doc.tableId : null;
+  const customer =
+    doc.customerId && typeof doc.customerId === "object" ? doc.customerId : null;
   const waiter =
     doc.waiterId && typeof doc.waiterId === "object" ? doc.waiterId : null;
 
@@ -41,6 +46,9 @@ function toOrderRecord(doc: PopulatedOrder): OrderRecord {
     id: doc._id.toString(),
     tableId: table?._id.toString() ?? String(doc.tableId),
     tableLabel: table?.label ?? "Unknown",
+    customerId: customer?._id.toString() ?? (doc.customerId ? String(doc.customerId) : null),
+    customerName: customer?.name ?? null,
+    paymentMethod: doc.paymentMethod ?? null,
     waiterId: waiter?._id.toString() ?? String(doc.waiterId),
     waiterName: waiter?.displayName ?? waiter?.email ?? "Staff",
     takenByRole:
@@ -48,6 +56,7 @@ function toOrderRecord(doc: PopulatedOrder): OrderRecord {
     status: doc.status as OrderStatus,
     items,
     subtotal: doc.subtotal,
+    vatBps: doc.vatBps ?? LEGACY_VAT_BPS,
     notes: doc.notes ?? null,
     createdAt: new Date(doc.createdAt).toISOString(),
     updatedAt: new Date(doc.updatedAt).toISOString(),
@@ -56,6 +65,7 @@ function toOrderRecord(doc: PopulatedOrder): OrderRecord {
 
 const populateConfig = [
   { path: "tableId", select: "label", model: TableModel },
+  { path: "customerId", select: "name", model: CustomerModel },
   {
     path: "waiterId",
     select: "displayName email role",
@@ -107,12 +117,15 @@ export async function createOrder(input: {
   waiterId: string;
   items: OrderLineItemRecord[];
   subtotal: number;
+  vatBps: number;
   notes: string | null;
+  customerId?: string | null;
 }): Promise<OrderRecord> {
   return withDb(async () => {
     const doc = await OrderModel.create({
       tableId: input.tableId,
       waiterId: input.waiterId,
+      customerId: input.customerId ?? null,
       status: "pending",
       items: input.items.map((line) => ({
         menuItemId: line.menuItemId,
@@ -121,6 +134,7 @@ export async function createOrder(input: {
         quantity: line.quantity,
       })),
       subtotal: input.subtotal,
+      vatBps: input.vatBps,
       notes: input.notes,
     });
 
@@ -138,9 +152,17 @@ export async function createOrder(input: {
 export async function updateOrderStatus(
   id: string,
   status: OrderStatus,
+  extra?: { paymentMethod?: "cash" | "account" | null; customerId?: string | null },
 ): Promise<OrderRecord | null> {
   return withDb(async () => {
-    await OrderModel.findByIdAndUpdate(id, { $set: { status } });
+    const update: Record<string, unknown> = { status };
+    if (extra?.paymentMethod !== undefined) {
+      update.paymentMethod = extra.paymentMethod;
+    }
+    if (extra?.customerId !== undefined) {
+      update.customerId = extra.customerId;
+    }
+    await OrderModel.findByIdAndUpdate(id, { $set: update });
     const doc = await OrderModel.findById(id)
       .populate(populateConfig)
       .lean<PopulatedOrder>();

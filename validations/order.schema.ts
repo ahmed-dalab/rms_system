@@ -9,6 +9,7 @@ export const orderLineItemSchema = z.object({
 
 export const createOrderSchema = z.object({
   tableId: z.string().min(1, "Select a table"),
+  customerId: z.string().optional().or(z.literal("")),
   notes: z.string().trim().max(300).optional().or(z.literal("")),
   items: z
     .array(orderLineItemSchema)
@@ -24,4 +25,6 @@ export const orderIdSchema = z.object({
 export const updateOrderStatusSchema = z.object({
   id: z.string().min(1),
   status: z.enum(ORDER_STATUSES),
+  paymentMethod: z.enum(["cash", "account"]).optional(),
+  customerId: z.string().optional().or(z.literal("")),
 });

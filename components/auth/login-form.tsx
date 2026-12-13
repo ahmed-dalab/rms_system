@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogIn } from "lucide-react";
+import { ArrowRight, Loader2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -10,8 +10,15 @@ import { signInWithEmailAndPassword } from "firebase/auth";
 import { AuthPanel } from "@/components/auth/auth-panel";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/auth/auth-provider";
 import {
   SessionEstablishError,
@@ -27,11 +34,7 @@ export function LoginForm() {
   const { refresh } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<LoginInput>({
+  const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", password: "" },
   });
@@ -56,50 +59,68 @@ export function LoginForm() {
     }
   }
 
+  const submitting = form.formState.isSubmitting;
+
   return (
     <AuthPanel
-      title="Sign in"
-      description="Admin and waiter access to your restaurant."
+      title="Welcome back"
+      description="Sign in with your restaurant staff account."
     >
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="email">Email</Label>
-          <Input
-            id="email"
-            type="email"
-            autoComplete="email"
-            className="h-9"
-            {...register("email")}
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Email address</FormLabel>
+                <FormControl>
+                  <Input
+                    type="email"
+                    autoComplete="email"
+                    placeholder="you@restaurant.com"
+                    className="h-12 shadow-xs"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          {errors.email && (
-            <p className="text-xs text-destructive">{errors.email.message}</p>
-          )}
-        </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput
-            id="password"
-            autoComplete="current-password"
-            {...register("password")}
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Password</FormLabel>
+                <FormControl>
+                  <PasswordInput
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
-          )}
-        </div>
 
-        {formError && (
-          <p className="text-xs text-destructive" role="alert">
-            {formError}
-          </p>
-        )}
+          {formError ? (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800" role="alert">
+              {formError}
+            </p>
+          ) : null}
 
-        <Button type="submit" className="h-9 w-full" disabled={isSubmitting}>
-          {isSubmitting ? <Loader2 className="animate-spin" /> : <LogIn />}
-          Sign in
-        </Button>
-
-      </form>
+          <Button type="submit" className="mt-2 h-12 w-full font-semibold" disabled={submitting}>
+            {submitting ? (
+              <>Signing in… <Loader2 className="animate-spin" /></>
+            ) : (
+              <>Sign in <ArrowRight /></>
+            )}
+          </Button>
+        </form>
+      </Form>
     </AuthPanel>
   );
 }

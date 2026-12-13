@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 
-import { RoleGateClient } from "@/components/auth/role-gate.client";
 import {
   WaiterAppLayout,
   WaiterAppLayoutFallback,
@@ -12,10 +11,8 @@ export default function WaiterSectionLayout({
   children: React.ReactNode;
 }) {
   return (
-    <RoleGateClient role="waiter">
-      <Suspense fallback={<WaiterAppLayoutFallback>{children}</WaiterAppLayoutFallback>}>
-        <WaiterAppLayout>{children}</WaiterAppLayout>
-      </Suspense>
-    </RoleGateClient>
+    <Suspense fallback={<WaiterAppLayoutFallback>{children}</WaiterAppLayoutFallback>}>
+      <WaiterAppLayout>{children}</WaiterAppLayout>
+    </Suspense>
   );
 }
