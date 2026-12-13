@@ -2,17 +2,26 @@
 
 import { Plus, Utensils } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useFormContext } from "react-hook-form";
 
-import { CategorySelect } from "@/components/admin/category-select";
-import { DisplayOrderField, ManagerForm, VisibilityField } from "@/components/admin/manager-form";
+import { ManagerRhfForm } from "@/components/admin/manager-rhf-form";
 import { ManagerList, RowActions, StatusPill } from "@/components/admin/manager-list";
 import { MenuItemImageField } from "@/components/admin/menu/menu-item-image-field.client";
+import {
+  AppSelectField,
+  CheckboxField,
+  TextAreaField,
+  TextField,
+} from "@/components/forms/rhf-fields";
 import { DataTableCell, DataTableRow } from "@/components/layout/data-table";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  FormControl,
+  FormField,
+  FormItem,
+  FormMessage,
+} from "@/components/ui/form";
 import { formatMoney } from "@/lib/format/currency";
 import {
   createMenuItemAction,
@@ -21,6 +30,10 @@ import {
 } from "@/server/actions/menu-item.actions";
 import type { CategoryRecord } from "@/types/category";
 import type { MenuItemRecord } from "@/types/menu-item";
+import {
+  menuItemFormSchema,
+  type MenuItemFormInput,
+} from "@/validations/menu-item.schema";
 
 type MenuItemManagerProps = {
   items: MenuItemRecord[];
@@ -83,9 +96,9 @@ export function MenuItemManager({ items, categories }: MenuItemManagerProps) {
                 )}
                 <div className="min-w-0">
                   <p className="font-semibold">{item.name}</p>
-                  {item.description && (
+                  {item.description ? (
                     <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">{item.description}</p>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </DataTableCell>
@@ -107,14 +120,46 @@ export function MenuItemManager({ items, categories }: MenuItemManagerProps) {
           </DataTableRow>
         )}
       </ManagerList>
-      {editor && (
+      {editor ? (
         <MenuItemEditor
           item={editor === "new" ? null : editor}
           categories={categories}
           onClose={() => setEditor(null)}
         />
-      )}
+      ) : null}
     </>
+  );
+}
+
+function MenuItemImageFormField({
+  idPrefix,
+  defaultPreviewUrl,
+  onUploadingChange,
+}: {
+  idPrefix: string;
+  defaultPreviewUrl?: string | null;
+  onUploadingChange: (uploading: boolean) => void;
+}) {
+  const form = useFormContext<MenuItemFormInput>();
+  return (
+    <FormField
+      control={form.control}
+      name="imageUrl"
+      render={({ field }) => (
+        <FormItem>
+          <FormControl>
+            <MenuItemImageField
+              idPrefix={idPrefix}
+              value={field.value ?? ""}
+              onChange={field.onChange}
+              defaultPreviewUrl={defaultPreviewUrl}
+              onUploadingChange={onUploadingChange}
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
   );
 }
 
@@ -127,93 +172,80 @@ function MenuItemEditor({
   categories: CategoryRecord[];
   onClose: () => void;
 }) {
-  const [categoryId, setCategoryId] = useState(
-    item?.categoryId ?? categories.find((category) => category.isActive)?.id ?? null,
+  const defaultCategoryId =
+    item?.categoryId ?? categories.find((category) => category.isActive)?.id ?? "";
+  const categoryOptions = useMemo(
+    () =>
+      categories
+        .filter((c) => c.isActive)
+        .map((c) => ({ value: c.id, label: c.name })),
+    [categories],
   );
-  const hasCategory = categories.some((category) => category.id === categoryId);
   const [uploading, setUploading] = useState(false);
 
   return (
-    <ManagerForm
+    <ManagerRhfForm<MenuItemFormInput>
       title={item ? "Edit menu item" : "Add menu item"}
       description="Set the price and choose where this item appears on the menu."
       className="w-[34rem]"
       id={item?.id}
       action={item ? updateMenuItemAction : createMenuItemAction}
+      schema={menuItemFormSchema}
+      defaultValues={{
+        name: item?.name ?? "",
+        description: item?.description ?? "",
+        price: item?.price ?? 0,
+        categoryId: defaultCategoryId,
+        sortOrder: item?.sortOrder ?? 0,
+        isAvailable: item?.isAvailable ?? true,
+        imageUrl: item?.imageStorageKey ?? item?.imageUrl ?? "",
+      }}
       onClose={onClose}
-      disabled={!hasCategory || uploading}
+      disabled={uploading || !defaultCategoryId}
       submitLabel={item ? "Save changes" : "Create item"}
     >
-      <FormField
+      <TextField<MenuItemFormInput>
+        name="name"
         label="Name"
-        htmlFor="menu-name"
-        required
-        invalidMessage="Enter an item name with at least two characters."
-      >
-        <Input
-          id="menu-name"
-          name="name"
-          defaultValue={item?.name}
-          placeholder="e.g. Grilled salmon"
-          pattern=".*\S.*\S.*"
-          required
-          data-autofocus
-        />
-      </FormField>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <FormField
-          label="Price ($)"
-          htmlFor="menu-price"
-          required
-          invalidMessage="Enter $0–$999,999 with up to two decimal places."
-        >
-          <Input
-            id="menu-price"
-            name="price"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={999999}
-            step={0.01}
-            defaultValue={item?.price}
-            placeholder="0.00"
-            required
-          />
-        </FormField>
-        <FormField
-          label="Category"
-          htmlFor="menu-category"
-          required
-          error={hasCategory ? null : "Choose an active category."}
-        >
-          <CategorySelect
-            inputId="menu-category"
-            categories={categories}
-            value={categoryId}
-            onChange={setCategoryId}
-          />
-        </FormField>
-      </div>
-      <FormField label="Description" htmlFor="menu-description">
-        <Textarea
-          id="menu-description"
-          name="description"
-          defaultValue={item?.description ?? ""}
-          placeholder="Add a short description or list key ingredients"
-          maxLength={500}
-          rows={2}
-        />
-      </FormField>
-      <MenuItemImageField
-        idPrefix="menu"
-        onUploadingChange={setUploading}
-        defaultStorageKey={item?.imageStorageKey ?? null}
-        defaultPreviewUrl={item?.imageUrl}
+        placeholder="e.g. Grilled salmon"
+        autoFocus
       />
       <div className="grid gap-4 sm:grid-cols-2">
-        <DisplayOrderField value={item?.sortOrder} />
-        <VisibilityField name="isAvailable" label="Available to order" checked={item?.isAvailable ?? true} />
+        <TextField<MenuItemFormInput>
+          name="price"
+          label="Price"
+          type="number"
+          placeholder="0.00"
+        />
+        <AppSelectField<MenuItemFormInput>
+          name="categoryId"
+          label="Category"
+          options={categoryOptions}
+          inputId="menu-category"
+          placeholder="Select category"
+        />
       </div>
-    </ManagerForm>
+      <TextAreaField<MenuItemFormInput>
+        name="description"
+        label="Description"
+        placeholder="Add a short description or list key ingredients"
+        maxLength={500}
+        rows={2}
+      />
+      <MenuItemImageFormField
+        idPrefix="menu"
+        defaultPreviewUrl={item?.imageUrl}
+        onUploadingChange={setUploading}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField<MenuItemFormInput>
+          name="sortOrder"
+          label="Display order"
+          type="number"
+          description="Whole number from 0 to 9,999."
+        />
+        <CheckboxField<MenuItemFormInput> name="isAvailable" label="Available to order" />
+      </div>
+    </ManagerRhfForm>
   );
 }

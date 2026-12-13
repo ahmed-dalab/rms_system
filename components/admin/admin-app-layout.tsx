@@ -12,7 +12,9 @@ import {
   APP_MAIN_PADDING_CLASS,
   APP_SHELL_MAIN_CLASS,
 } from "@/lib/constants/layout";
+import { CurrencyProvider } from "@/components/layout/currency-provider";
 import { requireRole } from "@/server/auth/guards";
+import { getSettings } from "@/server/db/repositories/settings.repository";
 import { cn } from "@/lib/utils";
 
 type AdminAppLayoutProps = {
@@ -21,8 +23,10 @@ type AdminAppLayoutProps = {
 
 export async function AdminAppLayout({ children }: AdminAppLayoutProps) {
   const user = await requireRole("admin");
+  const settings = await getSettings();
 
   return (
+    <CurrencyProvider currency={settings.currencyCode}>
     <SidebarProvider>
       <div className="min-h-svh w-full bg-background">
         <AdminSidebar />
@@ -40,6 +44,7 @@ export async function AdminAppLayout({ children }: AdminAppLayoutProps) {
         </AppMainColumn>
       </div>
     </SidebarProvider>
+    </CurrencyProvider>
   );
 }
 

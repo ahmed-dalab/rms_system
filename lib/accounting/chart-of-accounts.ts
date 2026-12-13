@@ -8,6 +8,12 @@ export const CHART_OF_ACCOUNTS: AccountDefinition[] = [
     sortOrder: 10,
   },
   {
+    code: "1100",
+    name: "Accounts receivable",
+    type: "asset",
+    sortOrder: 15,
+  },
+  {
     code: "1200",
     name: "Inventory",
     type: "asset",

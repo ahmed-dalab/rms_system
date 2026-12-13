@@ -138,6 +138,29 @@ body {
     overflow: visible !important;
     background: white !important;
   }
+
+  body:has(#order-receipt) * {
+    visibility: hidden;
+  }
+
+  body:has(#order-receipt) #order-receipt,
+  body:has(#order-receipt) #order-receipt * {
+    visibility: visible;
+  }
+
+  body:has(#order-receipt) #order-receipt {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    max-width: 20rem;
+    margin: 0 auto;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    background: #fff !important;
+    font-family: ui-monospace, monospace !important;
+  }
 }
 
 .print-money {

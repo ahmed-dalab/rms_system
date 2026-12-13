@@ -2,8 +2,10 @@ import { ChefHat } from "lucide-react";
 
 import { LogoutButton } from "@/components/auth/logout-button";
 import { UserChip } from "@/components/layout/user-chip";
+import { CurrencyProvider } from "@/components/layout/currency-provider";
 import { WaiterNav } from "@/components/waiter/waiter-nav.client";
 import { requireRole } from "@/server/auth/guards";
+import { getSettings } from "@/server/db/repositories/settings.repository";
 
 type WaiterAppLayoutProps = {
   children: React.ReactNode;
@@ -11,8 +13,10 @@ type WaiterAppLayoutProps = {
 
 export async function WaiterAppLayout({ children }: WaiterAppLayoutProps) {
   const user = await requireRole("waiter");
+  const settings = await getSettings();
 
   return (
+    <CurrencyProvider currency={settings.currencyCode}>
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-30 border-b border-border bg-card print:hidden">
         <div className="mx-auto flex h-[55px] max-w-[100rem] items-center gap-3 px-3 sm:gap-6 sm:px-6">
@@ -30,6 +34,7 @@ export async function WaiterAppLayout({ children }: WaiterAppLayoutProps) {
       </header>
       <main className="mx-auto max-w-[100rem]">{children}</main>
     </div>
+    </CurrencyProvider>
   );
 }
 

@@ -15,6 +15,9 @@ type MenuItemImageFieldProps = {
   defaultStorageKey?: string | null;
   /** Resolved URL for preview when editing. */
   defaultPreviewUrl?: string | null;
+  /** Controlled value when used with react-hook-form. */
+  value?: string;
+  onChange?: (value: string) => void;
   disabled?: boolean;
   onUploadingChange?: (uploading: boolean) => void;
 };
@@ -23,9 +26,12 @@ export function MenuItemImageField({
   idPrefix,
   defaultStorageKey = null,
   defaultPreviewUrl = null,
+  value,
+  onChange,
   disabled,
   onUploadingChange,
 }: MenuItemImageFieldProps) {
+  const controlled = onChange !== undefined;
   const inputRef = useRef<HTMLInputElement>(null);
   const [storageKey, setStorageKey] = useState(defaultStorageKey ?? "");
   const [preview, setPreview] = useState<string | null>(
@@ -64,7 +70,11 @@ export function MenuItemImageField({
       if (!path || !url) {
         throw new Error("Upload failed");
       }
-      setStorageKey(path);
+      if (controlled) {
+        onChange?.(path);
+      } else {
+        setStorageKey(path);
+      }
       setPreview(url);
     } catch (err) {
       setPreview(preview);
@@ -78,7 +88,11 @@ export function MenuItemImageField({
   }
 
   function clearImage() {
-    setStorageKey("");
+    if (controlled) {
+      onChange?.("");
+    } else {
+      setStorageKey("");
+    }
     setPreview(null);
     setError(null);
     if (inputRef.current) {
@@ -89,7 +103,9 @@ export function MenuItemImageField({
   return (
     <div className="space-y-2">
       <Label htmlFor={`${idPrefix}-image`}>Photo</Label>
-      <input type="hidden" name="imageUrl" value={storageKey} readOnly />
+      {!controlled ? (
+        <input type="hidden" name="imageUrl" value={storageKey} readOnly />
+      ) : null}
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-dashed border-input p-3">
         <div
           className={cn(

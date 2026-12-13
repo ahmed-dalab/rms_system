@@ -3,6 +3,8 @@ import {
   Armchair,
   ChartColumn,
   ClipboardList,
+  ScrollText,
+  UserRound,
   Layers,
   LayoutDashboard,
   Monitor,
@@ -48,6 +50,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
       { href: "/admin/pos", label: "Point of sale", icon: Monitor },
       { href: "/admin/orders", label: "Orders", icon: ClipboardList },
       { href: "/admin/tables", label: "Tables", icon: Armchair },
+      { href: "/admin/customers", label: "Customers", icon: UserRound },
     ],
   },
   {
@@ -76,6 +79,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
         label: "Balance sheet",
         icon: Scale,
       },
+      { href: "/admin/reports/audit", label: "Audit log", icon: ScrollText },
     ],
   },
 ];

@@ -1,15 +1,34 @@
-/** Shared currency formatter for POS and receipts. */
-export const moneyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
+import { DEFAULT_CURRENCY_CODE, type SupportedCurrencyCode } from "@/lib/constants/currency";
 
-export function formatMoney(dollars: number): string {
-  return moneyFormatter.format(dollars);
+const formatterCache = new Map<string, Intl.NumberFormat>();
+
+export function getMoneyFormatter(currency: SupportedCurrencyCode = DEFAULT_CURRENCY_CODE) {
+  let formatter = formatterCache.get(currency);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency,
+    });
+    formatterCache.set(currency, formatter);
+  }
+  return formatter;
 }
 
-export function formatMoneyFromCents(cents: number): string {
-  return moneyFormatter.format(cents / 100);
+/** @deprecated Use getMoneyFormatter(currency) — kept for imports expecting a single formatter. */
+export const moneyFormatter = getMoneyFormatter(DEFAULT_CURRENCY_CODE);
+
+export function formatMoney(
+  dollars: number,
+  currency: SupportedCurrencyCode = DEFAULT_CURRENCY_CODE,
+): string {
+  return getMoneyFormatter(currency).format(dollars);
+}
+
+export function formatMoneyFromCents(
+  cents: number,
+  currency: SupportedCurrencyCode = DEFAULT_CURRENCY_CODE,
+): string {
+  return getMoneyFormatter(currency).format(cents / 100);
 }
 
 export function priceToCents(price: number): number {

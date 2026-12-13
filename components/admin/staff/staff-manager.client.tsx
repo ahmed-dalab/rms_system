@@ -3,19 +3,26 @@
 import { Plus, Users } from "lucide-react";
 import { useState } from "react";
 
-import { ManagerForm } from "@/components/admin/manager-form";
+import { ManagerRhfForm } from "@/components/admin/manager-rhf-form";
 import { ManagerList, RowActions } from "@/components/admin/manager-list";
+import { TextField } from "@/components/forms/rhf-fields";
 import { DataTableCell, DataTableRow } from "@/components/layout/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import {
   createWaiterAction,
   deleteWaiterAction,
   updateWaiterAction,
 } from "@/server/actions/staff.actions";
 import type { StaffMember } from "@/types/staff";
+import {
+  createWaiterSchema,
+  updateWaiterFormSchema,
+  type CreateWaiterInput,
+} from "@/validations/staff.schema";
+import type { z } from "zod";
+
+type UpdateWaiterFormValues = z.infer<typeof updateWaiterFormSchema>;
 
 const joinedDate = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
@@ -87,66 +94,52 @@ export function StaffManager({ staff }: { staff: StaffMember[] }) {
         )}
       </ManagerList>
 
-      {editor && (
-        <ManagerForm
-          title={current ? "Edit staff member" : "Add staff member"}
-          description={current ? "Update this waiter’s sign-in details." : "Create a waiter account with access to orders and the register."}
-          id={current?.id}
-          action={current ? updateWaiterAction : createWaiterAction}
+      {editor === "new" ? (
+        <ManagerRhfForm<CreateWaiterInput>
+          title="Add staff member"
+          description="Create a waiter account with access to orders and the register."
+          action={createWaiterAction}
+          schema={createWaiterSchema}
+          defaultValues={{ displayName: "", email: "", password: "" }}
           onClose={() => setEditor(null)}
-          submitLabel={current ? "Save changes" : "Create account"}
+          submitLabel="Create account"
         >
-          <FormField
-            label="Full name"
-            htmlFor="staff-name"
-            required
-            invalidMessage="Enter a name with at least two characters."
-          >
-            <Input
-              id="staff-name"
-              name="displayName"
-              defaultValue={current?.displayName ?? ""}
-              pattern=".*\S.*\S.*"
-              autoComplete="off"
-              required
-              data-autofocus
-            />
-          </FormField>
-          <FormField
-            label="Email"
-            htmlFor="staff-email"
-            required
-            invalidMessage="Enter a valid email, such as name@example.com."
-          >
-            <Input
-              id="staff-email"
-              name="email"
-              type="email"
-              pattern=".+@.+\..+"
-              autoComplete="off"
-              defaultValue={current?.email}
-              placeholder="name@example.com"
-              required
-            />
-          </FormField>
-          <FormField
-            label={current ? "New password" : "Password"}
-            htmlFor="staff-password"
-            required={!current}
-            hint={current ? "Leave blank to keep the current password." : "Use at least six characters."}
-            invalidMessage="Enter a password with at least six characters."
-          >
-            <Input
-              id="staff-password"
-              name="password"
-              type="password"
-              autoComplete="new-password"
-              required={!current}
-              minLength={6}
-            />
-          </FormField>
-        </ManagerForm>
-      )}
+          <TextField<CreateWaiterInput> name="displayName" label="Full name" autoFocus />
+          <TextField<CreateWaiterInput> name="email" label="Email" type="email" placeholder="name@example.com" />
+          <TextField<CreateWaiterInput>
+            name="password"
+            label="Password"
+            type="password"
+            description="Use at least six characters."
+          />
+        </ManagerRhfForm>
+      ) : null}
+
+      {editor && editor !== "new" ? (
+        <ManagerRhfForm<UpdateWaiterFormValues>
+          title="Edit staff member"
+          description="Update this waiter’s sign-in details."
+          id={editor.id}
+          action={updateWaiterAction}
+          schema={updateWaiterFormSchema}
+          defaultValues={{
+            displayName: editor.displayName ?? "",
+            email: editor.email,
+            password: "",
+          }}
+          onClose={() => setEditor(null)}
+          submitLabel="Save changes"
+        >
+          <TextField<UpdateWaiterFormValues> name="displayName" label="Full name" autoFocus />
+          <TextField<UpdateWaiterFormValues> name="email" label="Email" type="email" />
+          <TextField<UpdateWaiterFormValues>
+            name="password"
+            label="New password"
+            type="password"
+            description="Leave blank to keep the current password."
+          />
+        </ManagerRhfForm>
+      ) : null}
     </>
   );
 }

@@ -15,12 +15,20 @@ vi.mock("@/server/db/with-db", () => ({
 vi.mock("@/server/db/models/settings.model", () => ({
   SettingsModel: { findById: () => ({ lean: db.read }), updateOne: db.update },
 }));
+vi.mock("@/server/audit/record-audit", () => ({ recordAudit: vi.fn() }));
 
 const tableId = "123456789012345678901234";
-function submit(percent: string, id = "") {
+function submit(percent: string, id = "", currencyCode = "USD") {
   const form = new FormData();
   form.set("vatPercent", percent);
   form.set("defaultWaiterTableId", id);
+  form.set("currencyCode", currencyCode);
+  form.set("receiptRestaurantName", "Demo Bistro");
+  form.set("receiptAddressLine1", "");
+  form.set("receiptAddressLine2", "");
+  form.set("receiptPhone", "");
+  form.set("receiptWebsite", "");
+  form.set("receiptFooterMessage", "Thank you");
   return saveSettingsAction({ ok: false, message: "" }, form);
 }
 
@@ -28,7 +36,19 @@ beforeEach(() => vi.clearAllMocks());
 
 it("uses 5% before setup and respects a saved zero", async () => {
   db.read.mockResolvedValueOnce(null).mockResolvedValueOnce({ vatBps: 0 });
-  expect(await getSettings()).toEqual({ vatBps: 500, defaultWaiterTableId: null });
+  expect(await getSettings()).toEqual({
+    vatBps: 500,
+    currencyCode: "USD",
+    defaultWaiterTableId: null,
+    receipt: {
+      restaurantName: "",
+      addressLine1: "",
+      addressLine2: "",
+      phone: "",
+      website: "",
+      footerMessage: "Thank you",
+    },
+  });
   expect((await getSettings()).vatBps).toBe(0);
 });
 
@@ -44,7 +64,19 @@ it("saves fractional VAT and an active label and refreshes both terminals", asyn
   expect((await submit("7.25", tableId)).ok).toBe(true);
   expect(db.update).toHaveBeenCalledWith(
     { _id: "restaurant" },
-    { $set: { vatBps: 725, defaultWaiterTableId: tableId } },
+    {
+      $set: {
+        vatBps: 725,
+        currencyCode: "USD",
+        defaultWaiterTableId: tableId,
+        receiptRestaurantName: "Demo Bistro",
+        receiptAddressLine1: "",
+        receiptAddressLine2: "",
+        receiptPhone: "",
+        receiptWebsite: "",
+        receiptFooterMessage: "Thank you",
+      },
+    },
     expect.objectContaining({ upsert: true }),
   );
   expect(revalidatePath).toHaveBeenCalledWith("/waiter/pos");

@@ -9,7 +9,7 @@ import { OrderStatusSteps } from "@/components/orders/order-status-steps";
 import { OrderTotalsSummary } from "@/components/orders/order-totals-summary";
 import { ElapsedTime } from "@/components/orders/elapsed-time.client";
 import { Button } from "@/components/ui/button";
-import { formatMoney } from "@/lib/format/currency";
+import { useMoneyFormatters } from "@/components/layout/currency-provider";
 import {
   formatOrderTableTitle,
   orderStaffRoleLabel,
@@ -18,8 +18,11 @@ import { isOrderClosed } from "@/lib/constants/order-flow";
 import { useLgViewport } from "@/lib/hooks/use-lg-viewport";
 import type { OrderRecord } from "@/types/order";
 
+type CustomerOption = { id: string; name: string };
+
 type OrderDetailPanelProps = {
   order: OrderRecord;
+  customers?: CustomerOption[];
   compact?: boolean;
   backHref?: string;
   backLabel?: string;
@@ -27,10 +30,12 @@ type OrderDetailPanelProps = {
 
 export function OrderDetailPanel({
   order,
+  customers = [],
   compact = false,
   backHref,
   backLabel = "Back to orders",
 }: OrderDetailPanelProps) {
+  const { formatMoney } = useMoneyFormatters();
   const isLg = useLgViewport();
   const closed = isOrderClosed(order.status);
   const itemCount = order.items.reduce((sum, line) => sum + line.quantity, 0);
@@ -119,6 +124,20 @@ export function OrderDetailPanel({
               </dt>
               <dd className="truncate font-medium">{order.waiterName}</dd>
             </div>
+            {order.customerName ? (
+              <div className="col-span-2">
+                <dt className="text-xs text-muted-foreground">Customer</dt>
+                <dd className="truncate font-medium">{order.customerName}</dd>
+              </div>
+            ) : null}
+            {order.paymentMethod ? (
+              <div>
+                <dt className="text-xs text-muted-foreground">Payment</dt>
+                <dd className="font-medium capitalize">
+                  {order.paymentMethod === "account" ? "Account" : "Cash"}
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt className="text-xs text-muted-foreground">Placed</dt>
               <dd className="font-medium" suppressHydrationWarning>
@@ -135,7 +154,12 @@ export function OrderDetailPanel({
 
           {!closed && isLg ? (
             <div className="border-t border-border pt-4">
-              <OrderDetailActions orderId={order.id} status={order.status} />
+              <OrderDetailActions
+                orderId={order.id}
+                status={order.status}
+                orderCustomerId={order.customerId}
+                customers={customers}
+              />
             </div>
           ) : null}
         </aside>
@@ -143,7 +167,12 @@ export function OrderDetailPanel({
 
       {!closed && !isLg ? (
         <div className="fixed inset-x-0 bottom-0 z-30 max-h-[55dvh] overflow-y-auto border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg">
-          <OrderDetailActions orderId={order.id} status={order.status} />
+          <OrderDetailActions
+            orderId={order.id}
+            status={order.status}
+            orderCustomerId={order.customerId}
+            customers={customers}
+          />
         </div>
       ) : null}
     </div>

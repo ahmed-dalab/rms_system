@@ -5,9 +5,12 @@ import { revalidatePath } from "next/cache";
 import { authenticated } from "@/server/auth/authenticated";
 import { isValidOrderStatusTransition } from "@/lib/constants/order-flow";
 import { ApiError } from "@/server/api/api-error";
+import { recordAudit } from "@/server/audit/record-audit";
+import { getSettings } from "@/server/db/repositories/settings.repository";
 import { findOrderById } from "@/server/db/repositories/order.repository";
 import { createOrderRecord, updateOrderStatusRecord } from "@/server/services/order.service";
 import type { OrderStatus } from "@/types/order";
+import type { ReceiptBranding } from "@/types/receipt-branding";
 import type { UserRole } from "@/types/roles";
 import {
   createOrderSchema,
@@ -40,6 +43,8 @@ function revalidateOrderPaths(orderId: string) {
   revalidatePath("/admin");
   revalidatePath("/admin/reports");
   revalidatePath("/admin/reports/balance-sheet");
+  revalidatePath("/admin/reports/audit");
+  revalidatePath("/admin/customers");
 }
 
 export type OrderActionState = {
@@ -63,6 +68,7 @@ export async function createOrderAction(
 
     const parsed = createOrderSchema.safeParse({
       tableId: formData.get("tableId"),
+      customerId: formData.get("customerId") ?? "",
       notes: formData.get("notes") ?? "",
       items: itemsJson,
     });
@@ -78,6 +84,14 @@ export async function createOrderAction(
     const order = await createOrderRecord(parsed.data, user.id, expectedVatBps);
 
     revalidateOrderPaths(order.id);
+
+    await recordAudit({
+      action: "order.created",
+      entityType: "order",
+      entityId: order.id,
+      summary: `Order created · ${order.tableLabel}`,
+      actor: user,
+    });
 
     return {
       ok: true,
@@ -101,11 +115,13 @@ export async function updateOrderStatusAction(
   formData: FormData,
 ): Promise<OrderActionState> {
   try {
-    await assertOrderManager();
+    const user = await assertOrderManager();
 
     const parsed = updateOrderStatusSchema.safeParse({
       id: formData.get("id"),
       status: formData.get("status"),
+      paymentMethod: formData.get("paymentMethod") || undefined,
+      customerId: formData.get("customerId") ?? "",
     });
 
     if (!parsed.success) {
@@ -125,14 +141,63 @@ export async function updateOrderStatusAction(
       return { ok: false, message: "Invalid status change" };
     }
 
-    await updateOrderStatusRecord(parsed.data.id, nextStatus);
+    await updateOrderStatusRecord(parsed.data.id, nextStatus, {
+      paymentMethod: parsed.data.paymentMethod,
+      customerId: parsed.data.customerId || null,
+    });
 
     revalidateOrderPaths(parsed.data.id);
 
+    await recordAudit({
+      action: `order.${nextStatus}`,
+      entityType: "order",
+      entityId: parsed.data.id,
+      summary: `Order ${nextStatus} · ${existing.tableLabel}`,
+      actor: user,
+    });
+
     return { ok: true, message: "Order updated" };
-  } catch {
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return { ok: false, message: error.message };
+    }
     return { ok: false, message: "Failed to update order" };
   }
+}
+
+export type OrderReceiptData = {
+  id: string;
+  tableLabel: string;
+  customerName: string | null;
+  waiterName: string;
+  items: { name: string; quantity: number; price: number }[];
+  subtotal: number;
+  vatBps: number;
+  notes: string | null;
+  createdAt: string;
+  currencyCode: string;
+  branding: ReceiptBranding;
+};
+
+export async function getOrderReceiptAction(orderId: string): Promise<OrderReceiptData | null> {
+  await assertOrderManager();
+  const [order, settings] = await Promise.all([findOrderById(orderId), getSettings()]);
+  if (!order) {
+    return null;
+  }
+  return {
+    id: order.id,
+    tableLabel: order.tableLabel,
+    customerName: order.customerName,
+    waiterName: order.waiterName,
+    items: order.items,
+    subtotal: order.subtotal,
+    vatBps: order.vatBps,
+    notes: order.notes,
+    createdAt: order.createdAt,
+    currencyCode: settings.currencyCode,
+    branding: settings.receipt,
+  };
 }
 
 export async function cancelOrderAction(

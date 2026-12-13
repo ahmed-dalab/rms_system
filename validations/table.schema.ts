@@ -6,6 +6,8 @@ export const tableFormSchema = z.object({
   isActive: z.coerce.boolean().default(true),
 });
 
+export type TableFormValues = z.infer<typeof tableFormSchema>;
+
 export const tableIdSchema = z.object({
   id: z.string().min(1),
 });

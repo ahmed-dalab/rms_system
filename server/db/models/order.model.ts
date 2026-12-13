@@ -1,4 +1,6 @@
-import { Schema, model, models, type InferSchemaType } from "mongoose";
+import mongoose, { Schema, model, models, type InferSchemaType } from "mongoose";
+
+import "@/server/db/models/customer.model";
 
 import { ORDER_STATUSES } from "@/types/order";
 
@@ -62,6 +64,17 @@ const orderSchema = new Schema(
       trim: true,
       default: null,
     },
+    customerId: {
+      type: Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+      index: true,
+    },
+    paymentMethod: {
+      type: String,
+      enum: ["cash", "account"],
+      default: null,
+    },
   },
   { timestamps: true },
 );
@@ -70,5 +83,15 @@ export type OrderDocument = InferSchemaType<typeof orderSchema> & {
   _id: Schema.Types.ObjectId;
 };
 
+const ORDER_MODEL_NAME = "Order";
+
+/** Dev HMR can keep a stale compiled model missing newer paths (e.g. customerId). */
+if (
+  models[ORDER_MODEL_NAME] &&
+  !models[ORDER_MODEL_NAME].schema.path("customerId")
+) {
+  mongoose.deleteModel(ORDER_MODEL_NAME);
+}
+
 export const OrderModel =
-  models.Order ?? model<OrderDocument>("Order", orderSchema);
+  models[ORDER_MODEL_NAME] ?? model<OrderDocument>(ORDER_MODEL_NAME, orderSchema);

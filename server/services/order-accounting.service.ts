@@ -1,15 +1,20 @@
 import { priceToCents, vatCentsFromSubtotal } from "@/lib/format-money";
+import { RECEIVABLE_ACCOUNT_CODE } from "@/lib/accounting/customer-lines";
 import { getAccountDefinition } from "@/lib/accounting/chart-of-accounts";
 import { assertJournalLinesBalanced } from "@/lib/accounting/balances";
 import { findOrderById } from "@/server/db/repositories/order.repository";
 import { insertJournalEntry } from "@/server/db/repositories/journal.repository";
 import type { OrderRecord } from "@/types/order";
 
-function saleJournalLines({ subtotal, vatBps }: OrderRecord) {
-  const cash = getAccountDefinition("1000");
+function saleJournalLines(order: OrderRecord) {
+  const { subtotal, vatBps, paymentMethod } = order;
+  const asset =
+    paymentMethod === "account"
+      ? getAccountDefinition(RECEIVABLE_ACCOUNT_CODE)
+      : getAccountDefinition("1000");
   const revenue = getAccountDefinition("4000");
   const vat = getAccountDefinition("2100");
-  if (!cash || !revenue || !vat) {
+  if (!asset || !revenue || !vat) {
     throw new Error("Chart of accounts is incomplete");
   }
 
@@ -18,8 +23,8 @@ function saleJournalLines({ subtotal, vatBps }: OrderRecord) {
 
   const lines = [
     {
-      accountCode: cash.code,
-      accountName: cash.name,
+      accountCode: asset.code,
+      accountName: asset.name,
       debit: (subtotalCents + vatCents) / 100,
       credit: 0,
     },

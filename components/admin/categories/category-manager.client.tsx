@@ -3,19 +3,25 @@
 import { Layers, Plus } from "lucide-react";
 import { useState } from "react";
 
-import { DisplayOrderField, ManagerForm, VisibilityField } from "@/components/admin/manager-form";
+import { ManagerRhfForm } from "@/components/admin/manager-rhf-form";
 import { ManagerList, RowActions, StatusPill } from "@/components/admin/manager-list";
+import {
+  CheckboxField,
+  TextAreaField,
+  TextField,
+} from "@/components/forms/rhf-fields";
 import { DataTableCell, DataTableRow } from "@/components/layout/data-table";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   createCategoryAction,
   deleteCategoryAction,
   updateCategoryAction,
 } from "@/server/actions/category.actions";
 import type { CategoryRecord } from "@/types/category";
+import {
+  categoryFormSchema,
+  type CategoryFormInput,
+} from "@/validations/category.schema";
 
 export function CategoryManager({ categories }: { categories: CategoryRecord[] }) {
   const [editor, setEditor] = useState<CategoryRecord | "new" | null>(null);
@@ -50,11 +56,11 @@ export function CategoryManager({ categories }: { categories: CategoryRecord[] }
           <DataTableRow>
             <DataTableCell>
               <p className="font-semibold">{category.name}</p>
-              {category.description && (
+              {category.description ? (
                 <p className="mt-0.5 line-clamp-1 max-w-xs text-xs text-muted-foreground">
                   {category.description}
                 </p>
-              )}
+              ) : null}
             </DataTableCell>
             <DataTableCell className="text-muted-foreground">{category.slug}</DataTableCell>
             <DataTableCell align="right">{category.sortOrder}</DataTableCell>
@@ -75,47 +81,46 @@ export function CategoryManager({ categories }: { categories: CategoryRecord[] }
         )}
       </ManagerList>
 
-      {editor && (
-        <ManagerForm
+      {editor ? (
+        <ManagerRhfForm<CategoryFormInput>
           title={current ? "Edit category" : "Add category"}
           description="Lower display numbers appear first on the menu."
           id={current?.id}
           action={current ? updateCategoryAction : createCategoryAction}
+          schema={categoryFormSchema}
+          defaultValues={{
+            name: current?.name ?? "",
+            description: current?.description ?? "",
+            sortOrder: current?.sortOrder ?? 0,
+            isActive: current?.isActive ?? true,
+          }}
           onClose={() => setEditor(null)}
           submitLabel={current ? "Save changes" : "Create category"}
         >
-          <FormField
+          <TextField<CategoryFormInput>
+            name="name"
             label="Name"
-            htmlFor="category-name"
-            required
-            invalidMessage="Use at least two characters, including a letter (A–Z) or number."
-          >
-            <Input
-              id="category-name"
-              name="name"
-              defaultValue={current?.name}
-              placeholder="e.g. Appetizers"
-              pattern="(?=.*[a-zA-Z0-9]).*\S.*\S.*"
-              required
-              data-autofocus
-            />
-          </FormField>
-          <FormField label="Description" htmlFor="category-description">
-            <Textarea
-              id="category-description"
-              name="description"
-              defaultValue={current?.description ?? ""}
-              maxLength={500}
-              rows={3}
-              placeholder="What belongs in this section?"
-            />
-          </FormField>
+            placeholder="e.g. Appetizers"
+            autoFocus
+          />
+          <TextAreaField<CategoryFormInput>
+            name="description"
+            label="Description"
+            placeholder="What belongs in this section?"
+            maxLength={500}
+            rows={3}
+          />
           <div className="grid gap-4 sm:grid-cols-2">
-            <DisplayOrderField value={current?.sortOrder} />
-            <VisibilityField name="isActive" label="Visible on menu" checked={current?.isActive ?? true} />
+            <TextField<CategoryFormInput>
+              name="sortOrder"
+              label="Display order"
+              type="number"
+              description="Whole number from 0 to 9,999."
+            />
+            <CheckboxField<CategoryFormInput> name="isActive" label="Visible on menu" />
           </div>
-        </ManagerForm>
-      )}
+        </ManagerRhfForm>
+      ) : null}
     </>
   );
 }

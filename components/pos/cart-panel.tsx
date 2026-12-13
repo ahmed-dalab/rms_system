@@ -5,6 +5,7 @@ import { ChevronDown, ReceiptText } from "lucide-react";
 import { CartLine } from "@/components/pos/cart-line";
 import { SubmitBar } from "@/components/pos/submit-bar";
 import { TotalsBlock } from "@/components/pos/totals-block";
+import { AppSelect } from "@/components/forms/app-select";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,9 @@ type CartPanelProps = {
   onUndoRemove: (menuItemId: string) => void;
   notes: string;
   onNotesChange: (value: string) => void;
+  customers?: { id: string; name: string }[];
+  customerId: string;
+  onCustomerChange: (customerId: string) => void;
   submitFormId?: string;
   className?: string;
   showSubmit?: boolean;
@@ -66,6 +70,9 @@ export function CartPanel({
   onUndoRemove,
   notes,
   onNotesChange,
+  customers,
+  customerId,
+  onCustomerChange,
   submitFormId,
   className,
   showSubmit = true,
@@ -151,16 +158,32 @@ export function CartPanel({
       </ul>
 
       {itemCount || notes ? (
-        <div className="px-4 py-3">
-        <Textarea
-          value={notes}
-          onChange={(event) => onNotesChange(event.target.value)}
-          aria-label="Order notes"
-          maxLength={300}
-          placeholder="Add a note (optional)"
-          rows={1}
-          className="min-h-11 bg-card text-base shadow-xs"
-        />
+        <div className="space-y-3 px-4 py-3">
+          {customers && customers.length > 0 ? (
+            <label className="block text-sm">
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                Customer (optional)
+              </span>
+              <AppSelect
+                inputId="pos-customer"
+                options={customers.map((c) => ({ value: c.id, label: c.name }))}
+                value={customerId || null}
+                onChange={onCustomerChange}
+                disabled={pending}
+                isClearable
+                placeholder="Walk-in"
+              />
+            </label>
+          ) : null}
+          <Textarea
+            value={notes}
+            onChange={(event) => onNotesChange(event.target.value)}
+            aria-label="Order notes"
+            maxLength={300}
+            placeholder="Add a note (optional)"
+            rows={1}
+            className="min-h-11 bg-card text-base shadow-xs"
+          />
         </div>
       ) : null}
       </div>

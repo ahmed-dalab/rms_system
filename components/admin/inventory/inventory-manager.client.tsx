@@ -3,13 +3,16 @@
 import { Minus, Package, PackageMinus, PackagePlus, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { ManagerForm } from "@/components/admin/manager-form";
+import { ManagerRhfForm } from "@/components/admin/manager-rhf-form";
 import { ManagerList } from "@/components/admin/manager-list";
+import {
+  AppSelectField,
+  HiddenField,
+  TextField,
+} from "@/components/forms/rhf-fields";
 import { DataTableCell, DataTableRow } from "@/components/layout/data-table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { FormField } from "@/components/ui/form-field";
-import { Input } from "@/components/ui/input";
 import { formatMoney } from "@/lib/format/currency";
 import {
   createInventoryItemAction,
@@ -21,6 +24,16 @@ import {
   type InventoryItemRecord,
   type InventoryMovementRecord,
 } from "@/types/inventory";
+import {
+  inventoryItemFormSchema,
+  recordInventoryPurchaseSchema,
+  recordInventoryRemovalSchema,
+} from "@/validations/inventory.schema";
+import type { z } from "zod";
+
+type InventoryItemFormValues = z.infer<typeof inventoryItemFormSchema>;
+type PurchaseFormValues = z.infer<typeof recordInventoryPurchaseSchema>;
+type RemovalFormValues = z.infer<typeof recordInventoryRemovalSchema>;
 
 type InventoryManagerProps = {
   items: InventoryItemRecord[];
@@ -67,6 +80,16 @@ export function InventoryManager({ items, movements }: InventoryManagerProps) {
   );
 
   const stockAvailable = items.some((item) => item.quantityOnHand > 0);
+
+  const itemOptions = items.map((item) => ({
+    value: item.id,
+    label: `${item.name} (${item.quantityOnHand} ${item.unit} on hand)`,
+  }));
+
+  const unitOptions = INVENTORY_UNITS.map((unit) => ({
+    value: unit,
+    label: unitLabels[unit],
+  }));
 
   function openRemove(id: string) {
     setSelectedId(id);
@@ -205,154 +228,101 @@ export function InventoryManager({ items, movements }: InventoryManagerProps) {
         )}
       </ManagerList>
 
-      {itemOpen && (
-        <ManagerForm
+      {itemOpen ? (
+        <ManagerRhfForm<InventoryItemFormValues>
           title="Add inventory item"
           description="Track quantity and average cost for this ingredient or supply."
           action={createInventoryItemAction}
+          schema={inventoryItemFormSchema}
+          defaultValues={{ name: "", unit: "kg" }}
           onClose={() => setItemOpen(false)}
           submitLabel="Save item"
         >
-          <FormField label="Name" htmlFor="inventory-name" required>
-            <Input id="inventory-name" name="name" required placeholder="e.g. Chicken breast" />
-          </FormField>
-          <FormField label="Unit" htmlFor="inventory-unit" required>
-            <select
-              id="inventory-unit"
-              name="unit"
-              required
-              defaultValue="kg"
-              className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {INVENTORY_UNITS.map((unit) => (
-                <option key={unit} value={unit}>
-                  {unitLabels[unit]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-        </ManagerForm>
-      )}
+          <TextField<InventoryItemFormValues>
+            name="name"
+            label="Name"
+            placeholder="e.g. Chicken breast"
+            autoFocus
+          />
+          <AppSelectField<InventoryItemFormValues>
+            name="unit"
+            label="Unit"
+            options={unitOptions}
+            inputId="inventory-unit"
+          />
+        </ManagerRhfForm>
+      ) : null}
 
-      {purchaseOpen && itemId && (
-        <ManagerForm
+      {purchaseOpen && itemId ? (
+        <ManagerRhfForm<PurchaseFormValues>
           title="Receive stock"
           description="Posts to inventory (asset) and reduces cash."
           action={recordInventoryPurchaseAction}
+          schema={recordInventoryPurchaseSchema}
+          defaultValues={{
+            inventoryItemId: itemId,
+            quantity: 1,
+            unitCost: 0,
+            entryDate: todayIso(),
+            description: "",
+          }}
           onClose={() => setPurchaseOpen(false)}
           submitLabel="Record purchase"
         >
-          <FormField label="Item" htmlFor="purchase-item" required>
-            <select
-              id="purchase-item"
-              name="inventoryItemId"
-              required
-              className="h-11 w-full rounded-md border border-input bg-card px-3 text-sm shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-              value={itemId}
-              onChange={(event) => setSelectedId(event.target.value)}
-            >
-              {items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} ({item.quantityOnHand} {item.unit} on hand)
-                </option>
-              ))}
-            </select>
-          </FormField>
+          <AppSelectField<PurchaseFormValues>
+            name="inventoryItemId"
+            label="Item"
+            options={itemOptions}
+            inputId="purchase-item"
+          />
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField
-              label="Quantity"
-              htmlFor="purchase-qty"
-              required
-              invalidMessage="Enter a quantity greater than zero."
-            >
-              <Input
-                id="purchase-qty"
-                name="quantity"
-                type="number"
-                min={0.001}
-                step="any"
-                required
-              />
-            </FormField>
-            <FormField
+            <TextField<PurchaseFormValues> name="quantity" label="Quantity" type="number" />
+            <TextField<PurchaseFormValues>
+              name="unitCost"
               label="Unit cost"
-              htmlFor="purchase-unit-cost"
-              required
-              hint="Purchase price per unit."
-            >
-              <Input
-                id="purchase-unit-cost"
-                name="unitCost"
-                type="number"
-                min={0}
-                step="0.01"
-                required
-              />
-            </FormField>
-          </div>
-          <FormField label="Date" htmlFor="purchase-date" required invalidMessage="Choose a valid date.">
-            <Input id="purchase-date" name="entryDate" type="date" required defaultValue={todayIso()} />
-          </FormField>
-          <FormField
-            label="Description"
-            htmlFor="purchase-description"
-            required
-            invalidMessage="Describe the purchase in at least two characters."
-          >
-            <Input
-              id="purchase-description"
-              name="description"
-              required
-              placeholder="e.g. Fresh produce delivery"
+              type="number"
+              description="Purchase price per unit."
             />
-          </FormField>
-        </ManagerForm>
-      )}
+          </div>
+          <TextField<PurchaseFormValues> name="entryDate" label="Date" type="date" />
+          <TextField<PurchaseFormValues>
+            name="description"
+            label="Description"
+            placeholder="e.g. Fresh produce delivery"
+          />
+        </ManagerRhfForm>
+      ) : null}
 
-      {removeOpen && removeItem && removeItem.quantityOnHand > 0 && (
-        <ManagerForm
+      {removeOpen && removeItem && removeItem.quantityOnHand > 0 ? (
+        <ManagerRhfForm<RemovalFormValues>
           title={`Remove stock from ${removeItem.name}?`}
           description={`Uses average cost (${formatMoney(removeItem.averageUnitCost)} per ${removeItem.unit}). Inventory usage is expensed and inventory on the balance sheet is reduced.`}
           action={recordInventoryRemovalAction}
+          schema={recordInventoryRemovalSchema}
+          defaultValues={{
+            inventoryItemId: removeItem.id,
+            quantity: 1,
+            entryDate: todayIso(),
+            description: "",
+          }}
           onClose={() => setRemoveOpen(false)}
           submitLabel="Remove stock"
         >
-          <input type="hidden" name="inventoryItemId" value={removeItem.id} />
-          <FormField
+          <HiddenField<RemovalFormValues> name="inventoryItemId" />
+          <TextField<RemovalFormValues>
+            name="quantity"
             label="Quantity to remove"
-            htmlFor="remove-qty"
-            required
-            hint={`Up to ${removeItem.quantityOnHand} ${removeItem.unit} on hand.`}
-            invalidMessage="Enter a quantity greater than zero."
-          >
-            <Input
-              id="remove-qty"
-              name="quantity"
-              type="number"
-              min={0.001}
-              max={removeItem.quantityOnHand}
-              step="any"
-              required
-            />
-          </FormField>
-          <FormField label="Date" htmlFor="remove-date" required invalidMessage="Choose a valid date.">
-            <Input id="remove-date" name="entryDate" type="date" required defaultValue={todayIso()} />
-          </FormField>
-          <FormField
+            type="number"
+            description={`Up to ${removeItem.quantityOnHand} ${removeItem.unit} on hand.`}
+          />
+          <TextField<RemovalFormValues> name="entryDate" label="Date" type="date" />
+          <TextField<RemovalFormValues>
+            name="description"
             label="Reason"
-            htmlFor="remove-description"
-            required
-            invalidMessage="Describe the removal in at least two characters."
-          >
-            <Input
-              id="remove-description"
-              name="description"
-              required
-              placeholder="e.g. Kitchen usage, spoilage, stock count"
-            />
-          </FormField>
-        </ManagerForm>
-      )}
+            placeholder="e.g. Kitchen usage, spoilage, stock count"
+          />
+        </ManagerRhfForm>
+      ) : null}
     </div>
   );
 }

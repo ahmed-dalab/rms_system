@@ -18,6 +18,7 @@ import { MenuGrid } from "@/components/pos/menu-grid";
 import { TableSelector } from "@/components/pos/table-selector";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { OrderReceiptDialog } from "@/components/orders/order-receipt-dialog.client";
 import { Toast } from "@/components/ui/toast";
 import { useLgViewport } from "@/lib/hooks/use-lg-viewport";
 import {
@@ -39,11 +40,14 @@ const initialState: OrderActionState = { ok: false, message: "" };
 const UNDO_MS = 4000;
 const POS_FORM_ID = "pos-order-form";
 
+type CustomerOption = { id: string; name: string };
+
 type PosTerminalProps = {
   settings: RestaurantSettings;
   tables: TableRecord[];
   menuItems: MenuItemRecord[];
   busyTableIds: string[];
+  customers: CustomerOption[];
   portal: "waiter" | "admin";
 };
 
@@ -52,6 +56,7 @@ export function PosTerminal({
   tables,
   menuItems,
   busyTableIds,
+  customers,
   portal,
 }: PosTerminalProps) {
   const waiter = portal === "waiter";
@@ -73,6 +78,8 @@ export function PosTerminal({
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
+  const [customerId, setCustomerId] = useState("");
+  const [receiptOrderId, setReceiptOrderId] = useState<string | null>(null);
 
   const undoTimers = useRef(new Map<string, number>());
 
@@ -168,7 +175,9 @@ export function PosTerminal({
       const result = await createOrderAction(previous, data);
       if (result.ok && result.orderId) {
         handleClearCart();
+        setCustomerId("");
         setCartSheetOpen(false);
+        setReceiptOrderId(result.orderId);
         if (waiter && selectedTable) {
           setSent({ id: result.orderId, table: selectedTable.label });
           setSearch("");
@@ -225,6 +234,7 @@ export function PosTerminal({
     setCart({});
     setSendError("");
     setNotes("");
+    setCustomerId("");
     setClearOpen(false);
     setPendingUndo({});
     for (const timer of undoTimers.current.values()) {
@@ -252,6 +262,9 @@ export function PosTerminal({
     onUndoRemove: handleUndoRemove,
     notes,
     onNotesChange: setNotes,
+    customers,
+    customerId,
+    onCustomerChange: setCustomerId,
   };
 
   if (tables.length === 0) {
@@ -288,6 +301,7 @@ export function PosTerminal({
         <input type="hidden" name="items" value={JSON.stringify(itemsPayload)} />
         <input type="hidden" name="tableId" value={selectedTable?.id ?? ""} />
         <input type="hidden" name="notes" value={notes} />
+        <input type="hidden" name="customerId" value={customerId} />
       </form>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -417,6 +431,8 @@ export function PosTerminal({
       </Modal>
 
       <Toast message={toastMessage} onDismiss={() => setToastMessage(null)} />
+
+      <OrderReceiptDialog orderId={receiptOrderId} onClose={() => setReceiptOrderId(null)} />
     </>
   );
 }

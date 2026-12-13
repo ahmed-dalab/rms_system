@@ -32,7 +32,19 @@ const paid = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getSettings).mockResolvedValue({ vatBps: 825, defaultWaiterTableId: null });
+  vi.mocked(getSettings).mockResolvedValue({
+    vatBps: 825,
+    defaultWaiterTableId: null,
+    currencyCode: "USD",
+    receipt: {
+      restaurantName: "",
+      addressLine1: "",
+      addressLine2: "",
+      phone: "",
+      website: "",
+      footerMessage: "Thank you",
+    },
+  });
 });
 
 it("does not submit a stale POS quote when the VAT setting changes", async () => {
@@ -45,7 +57,19 @@ it("saves the server rate and posts and reverses the same rounded amounts after 
   db.read.mockResolvedValue({ ...paid, vatBps: 825 });
   const order = await createOrderRecord(input, "staff");
   expect(db.create).toHaveBeenCalledWith(expect.objectContaining({ vatBps: 825, subtotal: 6 }));
-  vi.mocked(getSettings).mockResolvedValue({ vatBps: 0, defaultWaiterTableId: null });
+  vi.mocked(getSettings).mockResolvedValue({
+    vatBps: 0,
+    defaultWaiterTableId: null,
+    currencyCode: "USD",
+    receipt: {
+      restaurantName: "",
+      addressLine1: "",
+      addressLine2: "",
+      phone: "",
+      website: "",
+      footerMessage: "Thank you",
+    },
+  });
   await postOrderSaleJournal(order.id);
   await postOrderSaleReversalJournal({ ...order, status: "cancelled" });
   const [sale, reversal] = vi.mocked(insertJournalEntry).mock.calls;

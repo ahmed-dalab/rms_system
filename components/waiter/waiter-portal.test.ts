@@ -17,7 +17,20 @@ vi.mock("next/navigation", () => ({
 
 const createdAt = "2026-12-12T12:00:00Z";
 const timestamps = { createdAt, updatedAt: createdAt };
-const settings = { vatBps: 750, defaultWaiterTableId: null };
+const settings = {
+  vatBps: 750,
+  defaultWaiterTableId: null,
+  currencyCode: "USD" as const,
+  receipt: {
+    restaurantName: "",
+    addressLine1: "",
+    addressLine2: "",
+    phone: "",
+    website: "",
+    footerMessage: "Thank you",
+  },
+};
+const customers: { id: string; name: string }[] = [];
 const tables: TableRecord[] = [
   { id: "1", label: "Table 1", capacity: 2, isActive: true, ...timestamps },
   { id: "2", label: "2", capacity: 4, isActive: true, ...timestamps },
@@ -31,6 +44,9 @@ const order: OrderRecord = {
   id: "123", tableId: "1", tableLabel: "Table 1", status: "pending",
   waiterId: "staff", waiterName: "Sam", takenByRole: "waiter", subtotal: 20, vatBps: 500, notes: null,
   items: [{ menuItemId: "dish", name: "Pasta", price: 10, quantity: 2 }],
+  customerId: null,
+  customerName: null,
+  paymentMethod: null,
   ...timestamps,
 };
 
@@ -38,7 +54,7 @@ describe("waiter portal", () => {
   it("opens the menu with the first active label selected even when busy", () => {
     const html = renderToStaticMarkup(createElement(PosTerminal, {
       portal: "waiter", tables: [{ ...tables[0], label: "Takeaway" }, tables[1]],
-      menuItems, busyTableIds: ["1"], settings,
+      menuItems, busyTableIds: ["1"], settings, customers,
     }));
     expect(html).toContain("Add Pasta");
     expect(html).toContain("pos-order-form");
@@ -50,7 +66,7 @@ describe("waiter portal", () => {
 
   it("uses the configured active table and VAT, falling back if the table is removed", () => {
     const props = {
-      portal: "waiter" as const, tables, menuItems, busyTableIds: [],
+      portal: "waiter" as const, tables, menuItems, busyTableIds: [], customers,
       settings: { ...settings, defaultWaiterTableId: "2" },
     };
     const html = renderToStaticMarkup(createElement(PosTerminal, props));
@@ -62,7 +78,7 @@ describe("waiter portal", () => {
 
   it("prevents orders when no active table is configured", () => {
     const html = renderToStaticMarkup(createElement(PosTerminal, {
-      portal: "waiter", tables: [], menuItems, busyTableIds: [], settings,
+      portal: "waiter", tables: [], menuItems, busyTableIds: [], settings, customers,
     }));
     expect(html).toContain("No tables configured");
     expect(html).not.toContain("pos-order-form");
@@ -70,7 +86,7 @@ describe("waiter portal", () => {
 
   it("keeps the shared admin terminal on the menu", () => {
     const html = renderToStaticMarkup(createElement(PosTerminal, {
-      portal: "admin", tables, menuItems, busyTableIds: [],
+      portal: "admin", tables, menuItems, busyTableIds: [], customers,
       settings: { ...settings, defaultWaiterTableId: "2" },
     }));
     expect(html).toMatch(/<input(?=[^>]*name="tableId")(?=[^>]*value="1")/);
