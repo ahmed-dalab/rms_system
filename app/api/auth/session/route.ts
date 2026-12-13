@@ -11,8 +11,6 @@ import {
   getSessionState,
 } from "@/server/auth/session";
 
-export const dynamic = "force-dynamic";
-
 const bodySchema = z.object({
   idToken: z.string().min(1),
 });
